@@ -1,9 +1,12 @@
 import hashlib
 from datetime import timedelta
+
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
 from django.db import models
 from django.utils import timezone
+
+
 class User(AbstractUser):
     class Role(models.TextChoices):
         USER = "user", "Пользователь"
@@ -21,6 +24,7 @@ class User(AbstractUser):
 
     def __str__(self) -> str:
         return self.username
+
 
 class PasswordResetToken(models.Model):
     TTL_MINUTES = 30
