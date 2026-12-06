@@ -1,0 +1,12 @@
+.env
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+media/*
+!media/.gitkeep
+staticfiles/
+db.sqlite3
+.DS_Store
