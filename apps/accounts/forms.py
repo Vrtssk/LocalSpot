@@ -11,7 +11,7 @@ User = get_user_model()
 
 
 class RegisterForm(UserCreationForm):
-    class Meta(UserCreationForm.meta):
+    class Meta(UserCreationForm.Meta):
         model = User
         fields = ("username", "email", "city")
 
@@ -33,7 +33,7 @@ class ProfilePasswordForm(PasswordChangeForm):
 class ForgotPasswordForm(forms.Form):
     email = forms.EmailField(label="Email")
 
-    def clean_mail(self) -> str:
+    def clean_email(self) -> str:
         return self.cleaned_data["email"].strip().lower()
 
 
