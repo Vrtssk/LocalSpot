@@ -13,14 +13,20 @@ class User(AbstractUser):
         MODERATOR = "moderator", "Модератор"
         ADMIN = "admin", "Администратор"
 
-    email = models.EmailField(unique=True)
+    email = models.EmailField(verbose_name="Email", unique=True)
     role = models.CharField(
+        verbose_name="Роль",
         max_length=20,
         choices=Role.choices,
         default=Role.USER,
     )
-    city = models.CharField(max_length=100, blank=True)
-    created_at = models.DateTimeField(auto_now_add=True)
+    city = models.CharField(
+        verbose_name="Город",
+        max_length=100,
+        blank=True,
+        default="",
+    )
+    created_at = models.DateTimeField(verbose_name="Дата регистрации", auto_now_add=True)
 
     def __str__(self) -> str:
         return self.username
@@ -32,7 +38,7 @@ class PasswordResetToken(models.Model):
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
-        related_name="password_reset_tokens",
+        related_name="reset_tokens",
     )
     token_hash = models.CharField(max_length=64, unique=True)
     expires_at = models.DateTimeField()
