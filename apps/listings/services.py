@@ -1,11 +1,14 @@
 from decimal import Decimal, InvalidOperation
 
 from django.conf import settings
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.mail import send_mail
+from django.db import IntegrityError, transaction
 from django.db.models import F, Q, QuerySet
+from django.urls import reverse
 
 from apps.accounts.decorators import is_moderator
-from apps.listings.models import Category, Listing
+from apps.listings.models import Category, Listing, ListingResponse
 
 
 def _parse_decimal(raw_value) -> Decimal | None:
@@ -84,6 +87,23 @@ def filter_listings_queryset(params) -> QuerySet[Listing]:
     return qs.order_by("-created_at")
 
 
+def get_map_markers(params) -> list[dict]:
+    qs = filter_listings_queryset(params)
+    return [
+        {
+            "id": item.pk,
+            "title": item.title,
+            "price": str(item.price) if item.price is not None else None,
+            "deal_type": item.deal_type,
+            "lat": item.latitude,
+            "lng": item.longitude,
+            "url": reverse("listings:detail", args=[item.pk]),
+            "category": item.category.name,
+        }
+        for item in qs[:200]
+    ]
+
+
 def create_listing(author, cleaned_data: dict, files=None) -> Listing:
     data = dict(cleaned_data)
     save_as_draft = bool(data.pop("save_as_draft", False))
@@ -136,3 +156,87 @@ def archive_or_delete_listing(listing: Listing, actor) -> Listing:
     listing.status = Listing.Status.ARCHIVED
     listing.save(update_fields=["status", "updated_at"])
     return listing
+
+
+def send_new_response_notification(response: ListingResponse) -> None:
+    listing = response.listing
+    seller = listing.author
+    offered_price_line = (
+        f"Предложенная цена: {response.offered_price}\n"
+        if response.offered_price is not None
+        else ""
+    )
+    subject = f"Новый отклик на объявление «{listing.title}»"
+    message = (
+        f"Здравствуйте, {seller.username}!\n\n"
+        f"Пользователь {response.buyer.username} откликнулся на ваше объявление "
+        f"«{listing.title}».\n"
+        f"{offered_price_line}"
+        f"Контакты покупателя: {response.contact_info}\n"
+        f"Сообщение: {response.message}\n"
+    )
+    send_mail(
+        subject=subject,
+        message=message,
+        from_email=settings.DEFAULT_FROM_EMAIL,
+        recipient_list=[seller.email],
+        fail_silently=False,
+    )
+
+
+def create_listing_response(listing: Listing, buyer, data: dict) -> ListingResponse:
+    if listing.status != Listing.Status.PUBLISHED:
+        raise ValidationError("Откликнуться можно только на опубликованное объявление.")
+    if listing.author_id == buyer.pk:
+        raise ValidationError("Нельзя откликнуться на собственное объявление.")
+    if ListingResponse.objects.filter(listing=listing, buyer=buyer).exists():
+        raise ValidationError("Вы уже откликались на это объявление.")
+
+    try:
+        with transaction.atomic():
+            response = ListingResponse.objects.create(
+                listing=listing,
+                buyer=buyer,
+                status=ListingResponse.Status.PENDING,
+                **data,
+            )
+    except IntegrityError as exc:
+        raise ValidationError("Вы уже откликались на это объявление.") from exc
+
+    send_new_response_notification(response)
+    return response
+
+
+def send_response_status_notification(response_obj: ListingResponse) -> None:
+    listing = response_obj.listing
+    buyer = response_obj.buyer
+    status_label = response_obj.get_status_display()
+    subject = f"Статус вашего отклика на «{listing.title}» обновлён"
+    message = (
+        f"Здравствуйте, {buyer.username}!\n\n"
+        f"Продавец обновил статус вашего отклика на объявление «{listing.title}».\n"
+        f"Новый статус: {status_label}.\n"
+    )
+    send_mail(
+        subject=subject,
+        message=message,
+        from_email=settings.DEFAULT_FROM_EMAIL,
+        recipient_list=[buyer.email],
+        fail_silently=False,
+    )
+
+
+def update_response_status(
+    response_obj: ListingResponse,
+    seller,
+    new_status: str,
+) -> ListingResponse:
+    if response_obj.listing.author_id != seller.pk:
+        raise PermissionDenied("Только автор объявления может менять статус отклика.")
+    if new_status not in {ListingResponse.Status.ACCEPTED, ListingResponse.Status.REJECTED}:
+        raise ValidationError("Недопустимый статус отклика.")
+
+    response_obj.status = new_status
+    response_obj.save(update_fields=["status"])
+    send_response_status_notification(response_obj)
+    return response_obj
