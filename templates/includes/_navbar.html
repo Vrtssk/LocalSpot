@@ -1,0 +1,80 @@
+{% load static %}
+<nav class="navbar navbar-expand-lg ls-navbar">
+    <div class="container">
+
+        <div class="d-flex flex-column align-items-start">
+            
+            <!-- ссылка на главную страницу при клике на лого -->
+            <a class="navbar-brand" href="{% url 'listings:catalog' %}">
+                <img src="{% static 'img/logo.png' %}" alt="LocalSpot" height="32">
+                LocalSpot
+            </a>
+
+            <!-- категории список -->
+            {% if nav_categories %}
+            <div class="dropdown">
+                <button class="btn btn-sm ls-btn ls-btn-categories dropdown-toggle" type="button" data-bs-toggle="dropdown">
+                    Категории
+                </button>
+                <ul class="dropdown-menu">
+                   {% for category in nav_categories %}
+                   <li><a class="dropdown-item" href="{% url 'listings:catalog' %}?category={{ category.slug }}">{{ category.name }}</a></li>
+                   {% endfor %}
+                </ul>
+            </div>
+            {% endif %}
+
+        </div>
+
+        <!-- кнопка бургер для телефона -->
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse"
+            data-bs-target="#mainNavbar" aria-controls="mainNavbar"
+            aria-expanded="false" aria-label="Меню">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+
+         <!-- коробка которая открывается по клику на бургер -->
+        <div class="collapse navbar-collapse" id="mainNavbar">
+
+            <!-- форма поиска -->
+            <form method="get" action="{% url 'listings:catalog' %}"
+            class="d-flex mx-lg-auto my-2 my-lg-0">
+                <input class="form-control me-2" type="search" name="q" 
+                value="{{ current_query|default:'' }}" placeholder="Поиск объявлений">
+                <button class="btn ls-btn ls-btn-find" type="submit">Найти</button>
+            </form>
+
+            <div class="d-flex flex-wrap align-items-center gap-2 mt-2 mt-lg-0">
+                {% if user.is_authenticated %}
+                    <a class="btn btn-sm ls-btn ls-btn-place-an-ad" href="{% url 'listings:create' %}">
+                        Разместить объявление
+                    </a>
+
+                    {% if user.role == "moderator" or user.role == "admin" %}
+                        <a class="btn btn-sm ls-btn ls-btn-moderation" href="{% url 'moderation:queue' %}">
+                            Модерация
+                        </a>
+                    {% endif %}
+
+                    <a class="btn btn-sm ls-btn ls-btn-profile" href="{% url 'accounts:profile' %}">
+                        Профиль
+                    </a>
+
+                    <form method="post" action="{% url 'accounts:logout' %}" class="d-inline m-0">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-sm ls-btn ls-btn-exit">Выйти</button>
+                    </form>
+                {% else %}
+                    <a class="btn btn-sm ls-btn ls-btn-log-in" href="{% url 'accounts:login' %}">
+                        Войти
+                    </a>
+                    <a class="btn btn-sm ls-btn ls-btn-registration" href="{% url 'accounts:register' %}">
+                        Регистрация
+                    </a>
+                {% endif %}
+            </div>
+
+        </div>
+
+    </div>
+</nav> 
