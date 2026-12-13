@@ -1,13 +1,25 @@
-<!doctype html>
-<html lang="ru">
-<head>
-    <meta charset="utf-8">
-    <title>404 — Страница не найдена</title>
-</head>
-<body>
-    <!-- временная страница, заменим когда будет готова основная верстка -->
-    <h1>404 — Страница не найдена</h1>
-    <p>Такой страницы нет или она была удалена.</p>
-    <p><a href="/">На главную</a></p>
-</body>
-</html>
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Страница не найдена (404) — LocalSpot{% endblock title %}
+
+{% block navbar %}{% include 'includes/_navbar.html' with nav_categories=None %}{% endblock navbar %}
+
+{% block content %}
+<div class="text-center py-5 ls-error-box">
+    <h1 class="display-5 ls-error-title">404 — Страница не найдена</h1>
+    <p class="mt-3 mb-4">Возможно, объявление удалено или адрес введён с ошибкой.</p>
+
+    <!-- грустный котик -->
+    <div>
+        <img src="{% static 'img/cat.png' %}" alt="Грустный котик" class="ls-error-cat">
+    </div>
+
+    <!-- кнопка возврата в каталог -->
+    <div class="mt-3">
+        <a class="btn ls-btn ls-btn-return-to-catalog" href="{% url 'listings:catalog' %}">
+            Вернуться в каталог
+        </a>
+    </div>
+</div>
+{% endblock content %}

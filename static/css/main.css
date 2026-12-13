@@ -1,0 +1,112 @@
+.map-container {
+    width: 100%;
+    min-height: 360px;
+    border-radius: 0.5rem;
+}
+
+.listing-card-img {
+    aspect-ratio: 4/3;
+    object-fit: cover;
+}
+
+:root {
+    --bs-body-font-family: "Lora", serif;
+    --ls-bg: #FDEEFC;
+    --ls-bg-navbar: #EEF1FE;
+    --ls-bg-footer: #E3F4FF;
+    --ls-categories: #8C95F6;
+    --ls-find: #B779FE;
+    --ls-place-an-ad: #FBB5FD;
+    --ls-profile: #E69FFD;
+    --ls-moderation: #D2A9FF;
+    --ls-exit: #A1B9F0;
+    --ls-log-in: #79C9FE;
+    --ls-registration: #7A9CE7;
+    --ls-return-to-catalog: #5CE1C6;
+}
+
+.navbar-brand {
+    font-family: "IM Fell Double Pica SC", serif;
+    font-size: 40px;
+}
+
+.logo {
+    transform: translateY(-5px);
+}
+
+.ls-body {
+    background-color: var(--ls-bg);
+}
+
+.ls-navbar {
+    background-color: var(--ls-bg-navbar);
+}
+
+.ls-footer {
+    background-color: var(--ls-bg-footer);
+    color: #0A9AF6;
+}
+
+.ls-btn {
+    border: thin solid;
+    color: #000;
+} 
+
+.ls-btn:hover {
+    border: thin solid red;
+    color: red;
+}
+
+.ls-btn-find {
+    background-color: var(--ls-find);
+}
+
+.ls-btn-categories {
+    background-color: var(--ls-categories);
+    border-radius: 999px;
+}
+
+.ls-btn-place-an-ad {
+    background-color: var(--ls-place-an-ad);
+}
+
+.ls-btn-profile {
+    background-color: var(--ls-profile);
+}
+
+.ls-btn-moderation {
+    background-color: var(--ls-moderation);
+}
+
+.ls-btn-exit {
+    background-color: var(--ls-exit);
+}
+
+.ls-btn-log-in {
+    background-color: var(--ls-log-in);
+}
+
+.ls-btn-registration {
+    background-color: var(--ls-registration);
+}
+
+.ls-btn-return-to-catalog {
+    background-color: var(--ls-return-to-catalog);
+}
+
+.ls-error-box {
+    max-width: 600px;
+    margin: 0 auto;
+}
+
+.ls-error-title {
+    font-family: "Shantell Sans", cursive;
+}
+
+.ls-error-cat {
+    width: 320px;
+    max-width: 100%;
+    margin-top: -145px;
+    margin-bottom: -85px;
+    pointer-events: none;
+}
