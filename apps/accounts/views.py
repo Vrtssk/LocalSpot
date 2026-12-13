@@ -83,8 +83,8 @@ def logout_view(request):
 def profile_view(request):
     context = {
         "password_form": ProfilePasswordForm(user=request.user),
-        "my_listings": [],
-        "my_responses": [],
+        "my_listings": request.user.listings.select_related("category").order_by("-created_at"),
+        "my_responses": request.user.responses.select_related("listing").order_by("-created_at"),
     }
     return render(request, "accounts/profile.html", context)
 
@@ -101,8 +101,8 @@ def change_password_view(request):
 
     context = {
         "password_form": form,
-        "my_listings": [],
-        "my_responses": [],
+        "my_listings": request.user.listings.select_related("category").order_by("-created_at"),
+        "my_responses": request.user.responses.select_related("listing").order_by("-created_at"),
     }
     return render(request, "accounts/profile.html", context)
 
