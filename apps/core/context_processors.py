@@ -1,3 +1,4 @@
-# пока отдаем пустой список, позже подтянем реальные категории из БД
-def global_categories(request):
-    return {"nav_categories": []}
+def global_categories(request) -> dict:
+    from apps.listings.models import Category
+
+    return {"nav_categories": Category.objects.order_by("name")}
