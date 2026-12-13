@@ -3,6 +3,8 @@
 
 {% block title %}Доступ запрещён (403) — LocalSpot{% endblock title %}
 
+{% block navbar %}{% include 'includes/_navbar.html' with nav_categories=None %}{% endblock navbar %}
+
 {% block content %}
 <div class="text-center py-5 ls-error-box">
     <h1 class="display-5 ls-error-title">403 — Доступ запрещён</h1>

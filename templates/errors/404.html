@@ -3,6 +3,8 @@
 
 {% block title %}Страница не найдена (404) — LocalSpot{% endblock title %}
 
+{% block navbar %}{% include 'includes/_navbar.html' with nav_categories=None %}{% endblock navbar %}
+
 {% block content %}
 <div class="text-center py-5 ls-error-box">
     <h1 class="display-5 ls-error-title">404 — Страница не найдена</h1>

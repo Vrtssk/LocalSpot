@@ -13,7 +13,7 @@
         {% block extra_head %}{% endblock extra_head %}
     </head>
     <body class="d-flex flex-column min-vh-100 ls-body">
-        {% include 'includes/_navbar.html' %}
+        {% block navbar %}{% include 'includes/_navbar.html' %}{% endblock navbar %}
         <main class="container py-4 flex-grow-1">
             {% include 'includes/_messages.html' %}
 
