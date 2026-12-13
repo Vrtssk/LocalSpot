@@ -7,6 +7,7 @@ services:
       - "8000:8000"
     volumes:
       - .:/app
+      - media_data:/app/media
     depends_on:
       db:
         condition: service_healthy
@@ -34,3 +35,4 @@ services:
 
 volumes:
   pg_data: {}
+  media_data: {}
