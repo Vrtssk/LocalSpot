@@ -1,27 +1,41 @@
-<!doctype html>
-<html lang="ru">
-<head>
-    <meta charset="utf-8">
-    <title>Вход — LocalSpot</title>
-</head>
-<body>
-    <h1>Вход</h1>
-    {% if messages %}
-        <ul>
-            {% for message in messages %}
-                <li>{{ message }}</li>
-            {% endfor %}
-        </ul>
-    {% endif %}
-    <form method="post">
-        {% csrf_token %}
-        {% if next %}
-            <input type="hidden" name="next" value="{{ next }}">
-        {% endif %}
-        {{ form.as_p }}
-        <button type="submit">Войти</button>
-    </form>
-    <p><a href="{% url 'accounts:forgot_password' %}">Забыли пароль?</a></p>
-    <p><a href="{% url 'accounts:register' %}">Регистрация</a></p>
-</body>
-</html>
+{% extends 'base.html' %}
+
+{% block title %}Вход — LocalSpot{% endblock title %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-6 col-lg-5">
+        <!-- карточка входа -->
+        <div class="card ls-card">
+            <div class="card-body p-4">
+                <h1 class="h3 mb-3 text-center ls-page-title">Вход</h1>
+
+                <form method="post" action="{% url 'accounts:login' %}">
+                    {% csrf_token %}
+                    {% if next %}
+                        <input type="hidden" name="next" value="{{ next }}">
+                    {% endif %}
+
+                    {% include 'includes/_form_fields.html' %}
+
+                    <button class="btn ls-btn ls-btn-log-in w-100 mt-2" type="submit">
+                        Войти
+                    </button>
+                </form>
+
+                <div class="mt-3 text-center small">
+                    <div class="mb-1">
+                        <a href="{% url 'accounts:forgot_password' %}">Забыли пароль?</a>
+                    </div>
+                    <div>
+                        Нет аккаунта? <a href="{% url 'accounts:register' %}">Зарегистрироваться</a>
+                    </div>
+                </div>
+
+                <!-- место под кнопки соцсетей на будущее -->
+                {% block social_auth %}{% endblock social_auth %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock content %}

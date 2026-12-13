@@ -1,0 +1,26 @@
+<!-- общие ошибки формы (например, неверный логин или пароль) -->
+{% if form.non_field_errors %}
+    <div class="alert alert-danger" role="alert">
+        {% for error in form.non_field_errors %}
+            <div>{{ error }}</div>
+        {% endfor %}
+    </div>
+{% endif %}
+
+{% for field in form %}
+    <div class="mb-3">
+        <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+        <input type="{{ field.field.widget.input_type|default:'text' }}"
+               name="{{ field.html_name }}"
+               id="{{ field.id_for_label }}"
+               {% if field.field.widget.input_type != 'password' %}value="{{ field.value|default:'' }}"{% endif %}
+               class="form-control{% if field.errors %} is-invalid{% endif %}"
+               {% if field.field.required %}required{% endif %}>
+        {% if field.help_text %}
+            <div class="form-text">{{ field.help_text }}</div>
+        {% endif %}
+        {% for error in field.errors %}
+            <div class="invalid-feedback d-block">{{ error }}</div>
+        {% endfor %}
+    </div>
+{% endfor %}

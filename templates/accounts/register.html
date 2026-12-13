@@ -1,23 +1,33 @@
-<!doctype html>
-<html lang="ru">
-<head>
-    <meta charset="utf-8">
-    <title>Регистрация — LocalSpot</title>
-</head>
-<body>
-    <h1>Регистрация</h1>
-    {% if messages %}
-        <ul>
-            {% for message in messages %}
-                <li>{{ message }}</li>
-            {% endfor %}
-        </ul>
-    {% endif %}
-    <form method="post">
-        {% csrf_token %}
-        {{ form.as_p }}
-        <button type="submit">Зарегистрироваться</button>
-    </form>
-    <p><a href="{% url 'accounts:login' %}">Уже есть аккаунт? Войти</a></p>
-</body>
-</html>
+{% extends 'base.html' %}
+
+{% block title %}Регистрация — LocalSpot{% endblock title %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-6 col-lg-5">
+        <!-- карточка регистрации -->
+        <div class="card ls-card">
+            <div class="card-body p-4">
+                <h1 class="h3 mb-3 text-center ls-page-title">Регистрация</h1>
+
+                <form method="post" action="{% url 'accounts:register' %}">
+                    {% csrf_token %}
+
+                    {% include 'includes/_form_fields.html' %}
+
+                    <button class="btn ls-btn ls-btn-registration w-100 mt-2" type="submit">
+                        Создать аккаунт
+                    </button>
+                </form>
+
+                <div class="mt-3 text-center small">
+                    Уже есть аккаунт? <a href="{% url 'accounts:login' %}">Войти</a>
+                </div>
+
+                <!-- место под кнопки соцсетей на будущее -->
+                {% block social_auth %}{% endblock social_auth %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock content %}
