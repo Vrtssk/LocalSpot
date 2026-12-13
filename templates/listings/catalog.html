@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <title>Каталог объявлений — LocalSpot</title>
+</head>
+<body>
+    <header>
+        <h1>LocalSpot — Каталог</h1>
+        <nav>
+            <a href="{% url 'listings:catalog' %}">Каталог</a>
+            {% if user.is_authenticated %}
+                | <a href="{% url 'listings:create' %}">Новое объявление</a>
+                | <a href="{% url 'accounts:profile' %}">Профиль ({{ user.username }})</a>
+            {% else %}
+                | <a href="{% url 'accounts:login' %}">Войти</a>
+                | <a href="{% url 'accounts:register' %}">Регистрация</a>
+            {% endif %}
+        </nav>
+    </header>
+
+    {% if messages %}
+        <ul>
+            {% for message in messages %}
+                <li>{{ message }}</li>
+            {% endfor %}
+        </ul>
+    {% endif %}
+
+    <form method="get" action="{% url 'listings:catalog' %}">
+        {{ filter_form.as_p }}
+        <button type="submit">Найти</button>
+        <a href="{% url 'listings:catalog' %}">Сбросить</a>
+    </form>
+
+    {% if current_query %}
+        <p>Результаты по запросу: «{{ current_query }}»</p>
+    {% endif %}
+
+    <ul>
+        {% for listing in page_obj %}
+            <li>
+                <a href="{% url 'listings:detail' pk=listing.pk %}">{{ listing.title }}</a>
+                — {{ listing.get_deal_type_display }}
+                {% if listing.price is not None %}— {{ listing.price }} ₽{% endif %}
+                ({{ listing.category.name }}, {{ listing.address_text }})
+            </li>
+        {% empty %}
+            <li>Объявлений пока нет.</li>
+        {% endfor %}
+    </ul>
+
+    {% if page_obj.has_other_pages %}
+        <nav>
+            {% if page_obj.has_previous %}
+                <a href="?page={{ page_obj.previous_page_number }}">Назад</a>
+            {% endif %}
+            <span>Страница {{ page_obj.number }} из {{ page_obj.paginator.num_pages }}</span>
+            {% if page_obj.has_next %}
+                <a href="?page={{ page_obj.next_page_number }}">Вперёд</a>
+            {% endif %}
+        </nav>
+    {% endif %}
+</body>
+</html>
