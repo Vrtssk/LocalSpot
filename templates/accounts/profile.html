@@ -1,52 +1,151 @@
-<!doctype html>
-<html lang="ru">
-<head>
-    <meta charset="utf-8">
-    <title>Профиль — LocalSpot</title>
-</head>
-<body>
-    <h1>Профиль</h1>
-    {% if messages %}
-        <ul>
-            {% for message in messages %}
-                <li>{{ message }}</li>
-            {% endfor %}
-        </ul>
-    {% endif %}
+{% extends 'base.html' %}
 
-    <p>Логин: {{ user.username }}</p>
-    <p>Email: {{ user.email }}</p>
-    <p>Город: {{ user.city|default:"Не указан" }}</p>
-    <p>Роль: {{ user.get_role_display }}</p>
+{% block title %}Профиль — LocalSpot{% endblock title %}
 
-    <h2>Сменить пароль</h2>
-    <form method="post" action="{% url 'accounts:change_password' %}">
-        {% csrf_token %}
-        {{ password_form.as_p }}
-        <button type="submit">Сменить пароль</button>
-    </form>
+{% block content %}
+<h1 class="h2 mb-4 ls-page-title">Личный кабинет</h1>
 
-    <h2>Мои объявления</h2>
-    <ul>
-        {% for listing in my_listings %}
-            <li>{{ listing }}</li>
-        {% empty %}
-            <li>Пока нет объявлений.</li>
-        {% endfor %}
-    </ul>
+<div class="row g-4">
+    <!-- левая колонка: данные и смена пароля -->
+    <div class="col-lg-4">
+        <div class="card ls-card mb-4">
+            <div class="card-header ls-card-header">
+                <h2 class="h5 mb-0">Мои данные</h2>
+            </div>
+            <div class="card-body">
+                <p class="mb-2"><strong>Логин:</strong> {{ user.username }}</p>
+                <p class="mb-2"><strong>Email:</strong> {{ user.email }}</p>
+                <p class="mb-2"><strong>Город:</strong> {{ user.city|default:'Не указан' }}</p>
+                <p class="mb-3">
+                    <strong>Роль:</strong>
+                    <span class="badge bg-secondary">{{ user.get_role_display }}</span>
+                </p>
 
-    <h2>Мои отклики</h2>
-    <ul>
-        {% for response in my_responses %}
-            <li>{{ response }}</li>
-        {% empty %}
-            <li>Пока нет откликов.</li>
-        {% endfor %}
-    </ul>
+                <!-- выход обязательно через POST -->
+                <form method="post" action="{% url 'accounts:logout' %}">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-sm ls-btn ls-btn-exit w-100">
+                        Выйти из аккаунта
+                    </button>
+                </form>
+            </div>
+        </div>
 
-    <form method="post" action="{% url 'accounts:logout' %}">
-        {% csrf_token %}
-        <button type="submit">Выйти</button>
-    </form>
-</body>
-</html>
+        <!-- форма смены пароля -->
+        <div class="card ls-card">
+            <div class="card-header ls-card-header">
+                <h2 class="h5 mb-0">Сменить пароль</h2>
+            </div>
+            <div class="card-body">
+                <form method="post" action="{% url 'accounts:change_password' %}">
+                    {% csrf_token %}
+
+                    {% include 'includes/_form_fields.html' with form=password_form %}
+
+                    <button type="submit" class="btn ls-btn ls-btn-save w-100 mt-1">
+                        Сменить пароль
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- правая колонка: мои объявления и мои отклики -->
+    <div class="col-lg-8">
+        <!-- список моих объявлений -->
+        <div class="card ls-card mb-4">
+            <div class="card-header ls-card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <h2 class="h5 mb-0">Мои объявления</h2>
+                <a class="btn btn-sm ls-btn ls-btn-place-an-ad" href="{% url 'listings:create' %}">
+                    Разместить объявление
+                </a>
+            </div>
+            <div class="list-group list-group-flush">
+                {% for item in my_listings %}
+                    <div class="list-group-item d-flex flex-column flex-sm-row justify-content-between align-items-start gap-2 py-3">
+                        <div>
+                            <div class="d-flex flex-wrap align-items-center gap-2">
+                                <a href="{% url 'listings:detail' item.pk %}" class="fw-semibold text-decoration-none">
+                                    {{ item.title }}
+                                </a>
+
+                                {% if item.status == 'published' %}
+                                    <span class="badge bg-success">{{ item.get_status_display }}</span>
+                                {% elif item.status == 'pending_moderation' %}
+                                    <span class="badge bg-warning text-dark">{{ item.get_status_display }}</span>
+                                {% elif item.status == 'rejected' %}
+                                    <span class="badge bg-danger">{{ item.get_status_display }}</span>
+                                {% else %}
+                                    <span class="badge bg-secondary">{{ item.get_status_display }}</span>
+                                {% endif %}
+                            </div>
+
+                            <div class="small text-muted mt-1">
+                                {{ item.category.name }}
+                                {% if item.price is not None %}
+                                    &middot; {{ item.price }} &#8381;
+                                {% else %}
+                                    &middot; {{ item.get_deal_type_display }}
+                                {% endif %}
+                            </div>
+
+                            <!-- если отклонили - показываем причину -->
+                            {% if item.status == 'rejected' and item.rejection_reason %}
+                                <div class="alert alert-danger py-1 px-2 small mt-2 mb-0">
+                                    Причина отклонения: {{ item.rejection_reason }}
+                                </div>
+                            {% endif %}
+                        </div>
+
+                        <a class="btn btn-sm ls-btn ls-btn-edit" href="{% url 'listings:edit' item.pk %}">
+                            Редактировать
+                        </a>
+                    </div>
+                {% empty %}
+                    <div class="card-body">
+                        <p class="text-muted mb-0">У вас пока нет объявлений.</p>
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- мои отклики на чужие объявления -->
+        <div class="card ls-card">
+            <div class="card-header ls-card-header">
+                <h2 class="h5 mb-0">Мои отклики</h2>
+            </div>
+            <div class="list-group list-group-flush">
+                {% for resp in my_responses %}
+                    <div class="list-group-item d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-2 py-3">
+                        <div>
+                            <a href="{% url 'listings:detail' resp.listing.pk %}" class="fw-semibold text-decoration-none">
+                                {{ resp.listing.title }}
+                            </a>
+                            {% if resp.offered_price is not None %}
+                                <div class="small mt-1">
+                                    Предложенная цена: <strong>{{ resp.offered_price }} &#8381;</strong>
+                                </div>
+                            {% endif %}
+                            <div class="small text-muted mt-1">
+                                {{ resp.message|truncatechars:100 }}
+                            </div>
+                        </div>
+
+                        {% if resp.status == 'accepted' %}
+                            <span class="badge bg-success">{{ resp.get_status_display }}</span>
+                        {% elif resp.status == 'rejected' %}
+                            <span class="badge bg-danger">{{ resp.get_status_display }}</span>
+                        {% else %}
+                            <span class="badge bg-info text-dark">{{ resp.get_status_display }}</span>
+                        {% endif %}
+                    </div>
+                {% empty %}
+                    <div class="card-body">
+                        <p class="text-muted mb-0">Вы ещё не отправляли отклики.</p>
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock content %}
