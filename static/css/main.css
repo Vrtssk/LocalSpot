@@ -93,3 +93,20 @@
 .ls-btn-return-to-catalog {
     background-color: var(--ls-return-to-catalog);
 }
+
+.ls-error-box {
+    max-width: 600px;
+    margin: 0 auto;
+}
+
+.ls-error-title {
+    font-family: "Shantell Sans", cursive;
+}
+
+.ls-error-cat {
+    width: 320px;
+    max-width: 100%;
+    margin-top: -145px;
+    margin-bottom: -85px;
+    pointer-events: none;
+}
