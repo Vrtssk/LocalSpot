@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <title>{{ listing.title }} — LocalSpot</title>
+</head>
+<body>
+    <p><a href="{% url 'listings:catalog' %}">← В каталог</a></p>
+
+    {% if messages %}
+        <ul>
+            {% for message in messages %}
+                <li>{{ message }}</li>
+            {% endfor %}
+        </ul>
+    {% endif %}
+
+    <h1>{{ listing.title }}</h1>
+    <p>Категория: {{ listing.category.name }}</p>
+    <p>Тип сделки: {{ listing.get_deal_type_display }}</p>
+    <p>Цена: {% if listing.price is not None %}{{ listing.price }} ₽{% else %}Не указана{% endif %}</p>
+    <p>Статус: {{ listing.get_status_display }}</p>
+    <p>Адрес: {{ listing.address_text }} ({{ listing.latitude }}, {{ listing.longitude }})</p>
+    <p>Автор: {{ listing.author.username }}</p>
+    <p>{{ listing.description }}</p>
+
+    {% if is_author %}
+        <p><a href="{% url 'listings:edit' pk=listing.pk %}">Редактировать</a></p>
+        <form method="post" action="{% url 'listings:delete' pk=listing.pk %}">
+            {% csrf_token %}
+            <button type="submit">Удалить (в архив)</button>
+        </form>
+    {% endif %}
+
+    {% if responses %}
+        <h2>Отклики</h2>
+        <ul>
+            {% for resp in responses %}
+                <li>{{ resp.buyer.username }}: {{ resp.message }} ({{ resp.contact_info }})</li>
+            {% endfor %}
+        </ul>
+    {% endif %}
+</body>
+</html>
