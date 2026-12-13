@@ -30,13 +30,37 @@
             {% csrf_token %}
             <button type="submit">Удалить (в архив)</button>
         </form>
+    {% elif user.is_authenticated and listing.status == "published" %}
+        <h2>Откликнуться на объявление</h2>
+        <form method="post" action="{% url 'listings:respond' pk=listing.pk %}">
+            {% csrf_token %}
+            {{ response_form.as_p }}
+            <button type="submit">Отправить отклик</button>
+        </form>
     {% endif %}
 
     {% if responses %}
-        <h2>Отклики</h2>
+        <h2>{% if is_author %}Входящие отклики{% else %}Ваш отклик{% endif %}</h2>
         <ul>
             {% for resp in responses %}
-                <li>{{ resp.buyer.username }}: {{ resp.message }} ({{ resp.contact_info }})</li>
+                <li>
+                    <strong>{{ resp.buyer.username }}</strong>
+                    ({{ resp.get_status_display }})
+                    {% if resp.offered_price is not None %}— {{ resp.offered_price }} ₽{% endif %}:
+                    {{ resp.message }} | Контакты: {{ resp.contact_info }}
+                    {% if is_author %}
+                        <form method="post" action="{% url 'listings:response_status' pk=resp.pk %}" style="display:inline;">
+                            {% csrf_token %}
+                            <input type="hidden" name="status" value="accepted">
+                            <button type="submit">Принять</button>
+                        </form>
+                        <form method="post" action="{% url 'listings:response_status' pk=resp.pk %}" style="display:inline;">
+                            {% csrf_token %}
+                            <input type="hidden" name="status" value="rejected">
+                            <button type="submit">Отклонить</button>
+                        </form>
+                    {% endif %}
+                </li>
             {% endfor %}
         </ul>
     {% endif %}
