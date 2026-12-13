@@ -23,6 +23,8 @@
     --ls-log-in: #79C9FE;
     --ls-registration: #7A9CE7;
     --ls-return-to-catalog: #5CE1C6;
+    --ls-save: #5CE1C6;
+    --ls-edit: #D2A9FF;
 }
 
 .navbar-brand {
@@ -109,4 +111,27 @@
     margin-top: -145px;
     margin-bottom: -85px;
     pointer-events: none;
+}
+
+.ls-page-title {
+    font-family: "Shantell Sans", cursive;
+}
+
+.ls-card {
+    background-color: #fff;
+    border: 1px solid #c9b8f5;
+    border-radius: 12px;
+}
+
+.ls-card-header {
+    background-color: var(--ls-bg-navbar);
+    border-bottom: 1px solid #c9b8f5;
+}
+
+.ls-btn-save {
+    background-color: var(--ls-save);
+}
+
+.ls-btn-edit {
+    background-color: var(--ls-edit);
 }
