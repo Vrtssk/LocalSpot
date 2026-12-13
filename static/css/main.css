@@ -10,6 +10,7 @@
 }
 
 :root {
+    --bs-body-font-family: "Lora", serif;
     --ls-bg: #FDEEFC;
     --ls-bg-navbar: #EEF1FE;
     --ls-bg-footer: #E3F4FF;
@@ -22,6 +23,15 @@
     --ls-log-in: #79C9FE;
     --ls-registration: #7A9CE7;
     --ls-return-to-catalog: #5CE1C6;
+}
+
+.navbar-brand {
+    font-family: "IM Fell Double Pica SC", serif;
+    font-size: 40px;
+}
+
+.logo {
+    transform: translateY(-5px);
 }
 
 .ls-body {
