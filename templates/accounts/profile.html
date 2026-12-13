@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <title>Профиль — LocalSpot</title>
+</head>
+<body>
+    <h1>Профиль</h1>
+    {% if messages %}
+        <ul>
+            {% for message in messages %}
+                <li>{{ message }}</li>
+            {% endfor %}
+        </ul>
+    {% endif %}
+
+    <p>Логин: {{ user.username }}</p>
+    <p>Email: {{ user.email }}</p>
+    <p>Город: {{ user.city|default:"Не указан" }}</p>
+    <p>Роль: {{ user.get_role_display }}</p>
+
+    <h2>Сменить пароль</h2>
+    <form method="post" action="{% url 'accounts:change_password' %}">
+        {% csrf_token %}
+        {{ password_form.as_p }}
+        <button type="submit">Сменить пароль</button>
+    </form>
+
+    <h2>Мои объявления</h2>
+    <ul>
+        {% for listing in my_listings %}
+            <li>{{ listing }}</li>
+        {% empty %}
+            <li>Пока нет объявлений.</li>
+        {% endfor %}
+    </ul>
+
+    <h2>Мои отклики</h2>
+    <ul>
+        {% for response in my_responses %}
+            <li>{{ response }}</li>
+        {% empty %}
+            <li>Пока нет откликов.</li>
+        {% endfor %}
+    </ul>
+
+    <form method="post" action="{% url 'accounts:logout' %}">
+        {% csrf_token %}
+        <button type="submit">Выйти</button>
+    </form>
+</body>
+</html>
