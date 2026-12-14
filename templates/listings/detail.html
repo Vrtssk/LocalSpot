@@ -1,7 +1,11 @@
 {% extends 'base.html' %}
-{% load l10n %}
+{% load l10n static %}
 
 {% block title %}{{ listing.title }} — LocalSpot{% endblock title %}
+
+{% block extra_head %}
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+{% endblock extra_head %}
 
 {% block content %}
 <div class="mb-3">
@@ -87,8 +91,10 @@
             </div>
         </div>
 
-        <!-- секция откликов (на Уровне 4 выносится в partials/_response_list.html) -->
-        <div id="responses-section"></div>
+        <!-- секция откликов -->
+        <div id="responses-section">
+            {% include 'listings/partials/_response_list.html' %}
+        </div>
     </div>
 
     <!-- правая колонка: продавец и детали -->
@@ -110,3 +116,8 @@
     </div>
 </div>
 {% endblock content %}
+
+{% block extra_js %}
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="{% static 'js/map_detail.js' %}"></script>
+{% endblock extra_js %}

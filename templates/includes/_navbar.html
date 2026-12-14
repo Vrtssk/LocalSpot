@@ -51,9 +51,12 @@
                     </a>
 
                     {% if user.role == "moderator" or user.role == "admin" %}
-                        <a class="btn btn-sm ls-btn ls-btn-moderation" href="{% url 'moderation:queue' %}">
-                            Модерация
-                        </a>
+                        {% url 'moderation:queue' as moderation_queue_url %}
+                        {% if moderation_queue_url %}
+                            <a class="btn btn-sm ls-btn ls-btn-moderation" href="{{ moderation_queue_url }}">
+                                Модерация
+                            </a>
+                        {% endif %}
                     {% endif %}
 
                     <a class="btn btn-sm ls-btn ls-btn-profile" href="{% url 'accounts:profile' %}">
