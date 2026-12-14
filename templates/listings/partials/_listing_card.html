@@ -1,0 +1,30 @@
+<!-- карточка объявления в каталоге -->
+<div class="card h-100 ls-card">
+    <div class="ls-listing-placeholder text-secondary d-flex align-items-center justify-content-center listing-card-img">
+        Нет фото
+    </div>
+    <div class="card-body d-flex flex-column">
+        <div class="mb-2 d-flex flex-wrap gap-1">
+            <span class="badge bg-primary">{{ listing.get_deal_type_display }}</span>
+            <span class="badge bg-light text-dark border">{{ listing.category.name }}</span>
+        </div>
+
+        <h2 class="h6 card-title mb-2">
+            <a class="text-decoration-none text-dark stretched-link" href="{% url 'listings:detail' listing.pk %}">
+                {{ listing.title }}
+            </a>
+        </h2>
+
+        <p class="fw-bold fs-5 mb-2">
+            {% if listing.price is not None %}
+                {{ listing.price }} &#8381;
+            {% elif listing.deal_type == 'free' %}
+                Бесплатно
+            {% else %}
+                Договорная
+            {% endif %}
+        </p>
+
+        <p class="small text-muted mt-auto mb-0">{{ listing.address_text }}</p>
+    </div>
+</div>

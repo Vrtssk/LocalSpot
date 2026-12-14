@@ -25,6 +25,8 @@
     --ls-return-to-catalog: #5CE1C6;
     --ls-save: #5CE1C6;
     --ls-edit: #D2A9FF;
+    --ls-delete: #FFB3BA;
+    --ls-reset: #E3F4FF;
 }
 
 .navbar-brand {
@@ -134,4 +136,23 @@
 
 .ls-btn-edit {
     background-color: var(--ls-edit);
+}
+
+.ls-btn-delete {
+    background-color: var(--ls-delete);
+}
+
+.ls-btn-reset {
+    background-color: var(--ls-reset);
+}
+
+.ls-listing-placeholder {
+    background-color: var(--ls-bg-navbar);
+    border-top-left-radius: 11px;
+    border-top-right-radius: 11px;
+}
+
+.ls-map-box {
+    border: 1px solid #c9b8f5;
+    background-color: var(--ls-bg-navbar);
 }

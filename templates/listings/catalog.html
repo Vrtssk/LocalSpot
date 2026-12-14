@@ -1,65 +1,110 @@
-<!doctype html>
-<html lang="ru">
-<head>
-    <meta charset="utf-8">
-    <title>Каталог объявлений — LocalSpot</title>
-</head>
-<body>
-    <header>
-        <h1>LocalSpot — Каталог</h1>
-        <nav>
-            <a href="{% url 'listings:catalog' %}">Каталог</a>
-            {% if user.is_authenticated %}
-                | <a href="{% url 'listings:create' %}">Новое объявление</a>
-                | <a href="{% url 'accounts:profile' %}">Профиль ({{ user.username }})</a>
-            {% else %}
-                | <a href="{% url 'accounts:login' %}">Войти</a>
-                | <a href="{% url 'accounts:register' %}">Регистрация</a>
-            {% endif %}
-        </nav>
-    </header>
+{% extends 'base.html' %}
 
-    {% if messages %}
-        <ul>
-            {% for message in messages %}
-                <li>{{ message }}</li>
-            {% endfor %}
-        </ul>
+{% block title %}Каталог объявлений — LocalSpot{% endblock title %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <h1 class="h2 mb-0 ls-page-title">Каталог объявлений</h1>
+    {% if user.is_authenticated %}
+        <a class="btn ls-btn ls-btn-place-an-ad" href="{% url 'listings:create' %}">
+            Разместить объявление
+        </a>
     {% endif %}
+</div>
 
-    <form method="get" action="{% url 'listings:catalog' %}">
-        {{ filter_form.as_p }}
-        <button type="submit">Найти</button>
-        <a href="{% url 'listings:catalog' %}">Сбросить</a>
-    </form>
+<!-- панель фильтров каталога (работает без JS через GET) -->
+<div class="card ls-card mb-4">
+    <div class="card-body">
+        <form method="get" action="{% url 'listings:catalog' %}" class="row g-3 align-items-end">
+            <div class="col-md-4 col-lg-3">
+                <label class="form-label" for="filter-q">Поиск</label>
+                <input class="form-control"
+                       type="search"
+                       id="filter-q"
+                       name="q"
+                       value="{{ current_query|default:'' }}"
+                       placeholder="Название, описание, адрес...">
+            </div>
 
-    {% if current_query %}
-        <p>Результаты по запросу: «{{ current_query }}»</p>
-    {% endif %}
+            <div class="col-md-4 col-lg-3">
+                <label class="form-label" for="filter-category">Категория</label>
+                <select class="form-select" id="filter-category" name="category">
+                    <option value="">Все категории</option>
+                    {% for cat in categories %}
+                        <option value="{{ cat.slug }}" {% if request.GET.category == cat.slug %}selected{% endif %}>
+                            {{ cat.name }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
 
-    <ul>
-        {% for listing in page_obj %}
-            <li>
-                <a href="{% url 'listings:detail' pk=listing.pk %}">{{ listing.title }}</a>
-                — {{ listing.get_deal_type_display }}
-                {% if listing.price is not None %}— {{ listing.price }} ₽{% endif %}
-                ({{ listing.category.name }}, {{ listing.address_text }})
-            </li>
-        {% empty %}
-            <li>Объявлений пока нет.</li>
-        {% endfor %}
-    </ul>
+            <div class="col-md-4 col-lg-2">
+                <label class="form-label" for="filter-deal-type">Тип сделки</label>
+                <select class="form-select" id="filter-deal-type" name="deal_type">
+                    <option value="">Все типы</option>
+                    <option value="sell" {% if request.GET.deal_type == 'sell' %}selected{% endif %}>Продам</option>
+                    <option value="buy" {% if request.GET.deal_type == 'buy' %}selected{% endif %}>Куплю</option>
+                    <option value="service" {% if request.GET.deal_type == 'service' %}selected{% endif %}>Услуга</option>
+                    <option value="free" {% if request.GET.deal_type == 'free' %}selected{% endif %}>Отдам даром</option>
+                </select>
+            </div>
 
-    {% if page_obj.has_other_pages %}
-        <nav>
-            {% if page_obj.has_previous %}
-                <a href="?page={{ page_obj.previous_page_number }}">Назад</a>
+            <div class="col-6 col-md-3 col-lg-2">
+                <label class="form-label" for="filter-min-price">Цена от</label>
+                <input class="form-control"
+                       type="number"
+                       step="0.01"
+                       min="0"
+                       id="filter-min-price"
+                       name="min_price"
+                       value="{{ request.GET.min_price|default:'' }}"
+                       placeholder="0">
+            </div>
+
+            <div class="col-6 col-md-3 col-lg-2">
+                <label class="form-label" for="filter-max-price">Цена до</label>
+                <input class="form-control"
+                       type="number"
+                       step="0.01"
+                       min="0"
+                       id="filter-max-price"
+                       name="max_price"
+                       value="{{ request.GET.max_price|default:'' }}"
+                       placeholder="50000">
+            </div>
+
+            <div class="col-md-6 col-lg-3">
+                <label class="form-label" for="filter-sort">Сортировка</label>
+                <select class="form-select" id="filter-sort" name="sort">
+                    <option value="">По умолчанию</option>
+                    <option value="newest" {% if request.GET.sort == 'newest' %}selected{% endif %}>Сначала новые</option>
+                    <option value="price_asc" {% if request.GET.sort == 'price_asc' %}selected{% endif %}>Сначала дешевле</option>
+                    <option value="price_desc" {% if request.GET.sort == 'price_desc' %}selected{% endif %}>Сначала дороже</option>
+                </select>
+            </div>
+
+            {% if request.GET.bbox %}
+                <input type="hidden" name="bbox" value="{{ request.GET.bbox }}">
             {% endif %}
-            <span>Страница {{ page_obj.number }} из {{ page_obj.paginator.num_pages }}</span>
-            {% if page_obj.has_next %}
-                <a href="?page={{ page_obj.next_page_number }}">Вперёд</a>
-            {% endif %}
-        </nav>
-    {% endif %}
-</body>
-</html>
+
+            <div class="col-md-6 col-lg-4 d-flex gap-2">
+                <button class="btn ls-btn ls-btn-find" type="submit">Применить</button>
+                <a class="btn ls-btn ls-btn-reset" href="{% url 'listings:catalog' %}">Сбросить</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+{% if current_query %}
+    <p class="mb-3">Результаты по запросу: <strong>«{{ current_query }}»</strong></p>
+{% endif %}
+
+<!-- контейнер под карту каталога (вне #listing-grid) -->
+<div id="catalog-map"
+     class="map-container ls-map-box mb-4"
+     data-markers-url="{% url 'listings:map_markers' %}">
+</div>
+
+<!-- сетка объявлений и пагинация -->
+{% include 'listings/partials/_listing_grid.html' %}
+{% endblock content %}

@@ -1,68 +1,112 @@
-<!doctype html>
-<html lang="ru">
-<head>
-    <meta charset="utf-8">
-    <title>{{ listing.title }} — LocalSpot</title>
-</head>
-<body>
-    <p><a href="{% url 'listings:catalog' %}">← В каталог</a></p>
+{% extends 'base.html' %}
+{% load l10n %}
 
-    {% if messages %}
-        <ul>
-            {% for message in messages %}
-                <li>{{ message }}</li>
-            {% endfor %}
-        </ul>
-    {% endif %}
+{% block title %}{{ listing.title }} — LocalSpot{% endblock title %}
 
-    <h1>{{ listing.title }}</h1>
-    <p>Категория: {{ listing.category.name }}</p>
-    <p>Тип сделки: {{ listing.get_deal_type_display }}</p>
-    <p>Цена: {% if listing.price is not None %}{{ listing.price }} ₽{% else %}Не указана{% endif %}</p>
-    <p>Статус: {{ listing.get_status_display }}</p>
-    <p>Адрес: {{ listing.address_text }} ({{ listing.latitude }}, {{ listing.longitude }})</p>
-    <p>Автор: {{ listing.author.username }}</p>
-    <p>{{ listing.description }}</p>
+{% block content %}
+<div class="mb-3">
+    <a class="btn btn-sm ls-btn ls-btn-return-to-catalog" href="{% url 'listings:catalog' %}">
+        &larr; Вернуться в каталог
+    </a>
+</div>
 
-    {% if is_author %}
-        <p><a href="{% url 'listings:edit' pk=listing.pk %}">Редактировать</a></p>
-        <form method="post" action="{% url 'listings:delete' pk=listing.pk %}">
-            {% csrf_token %}
-            <button type="submit">Удалить (в архив)</button>
-        </form>
-    {% elif user.is_authenticated and listing.status == "published" %}
-        <h2>Откликнуться на объявление</h2>
-        <form method="post" action="{% url 'listings:respond' pk=listing.pk %}">
-            {% csrf_token %}
-            {{ response_form.as_p }}
-            <button type="submit">Отправить отклик</button>
-        </form>
-    {% endif %}
-
-    {% if responses %}
-        <h2>{% if is_author %}Входящие отклики{% else %}Ваш отклик{% endif %}</h2>
-        <ul>
-            {% for resp in responses %}
-                <li>
-                    <strong>{{ resp.buyer.username }}</strong>
-                    ({{ resp.get_status_display }})
-                    {% if resp.offered_price is not None %}— {{ resp.offered_price }} ₽{% endif %}:
-                    {{ resp.message }} | Контакты: {{ resp.contact_info }}
-                    {% if is_author %}
-                        <form method="post" action="{% url 'listings:response_status' pk=resp.pk %}" style="display:inline;">
-                            {% csrf_token %}
-                            <input type="hidden" name="status" value="accepted">
-                            <button type="submit">Принять</button>
-                        </form>
-                        <form method="post" action="{% url 'listings:response_status' pk=resp.pk %}" style="display:inline;">
-                            {% csrf_token %}
-                            <input type="hidden" name="status" value="rejected">
-                            <button type="submit">Отклонить</button>
-                        </form>
+<div class="row g-4">
+    <!-- основная информация об объявлении -->
+    <div class="col-lg-8">
+        <div class="card ls-card mb-4">
+            <div class="card-body p-4">
+                <div class="d-flex flex-wrap gap-2 mb-3">
+                    <span class="badge bg-primary">{{ listing.get_deal_type_display }}</span>
+                    <span class="badge bg-light text-dark border">{{ listing.category.name }}</span>
+                    {% if listing.status == 'published' %}
+                        <span class="badge bg-success">{{ listing.get_status_display }}</span>
+                    {% elif listing.status == 'pending_moderation' %}
+                        <span class="badge bg-warning text-dark">{{ listing.get_status_display }}</span>
+                    {% elif listing.status == 'rejected' %}
+                        <span class="badge bg-danger">{{ listing.get_status_display }}</span>
+                    {% else %}
+                        <span class="badge bg-secondary">{{ listing.get_status_display }}</span>
                     {% endif %}
-                </li>
-            {% endfor %}
-        </ul>
-    {% endif %}
-</body>
-</html>
+                </div>
+
+                <h1 class="h2 mb-3 ls-page-title">{{ listing.title }}</h1>
+
+                <p class="fs-3 fw-bold mb-3">
+                    {% if listing.price is not None %}
+                        {{ listing.price }} &#8381;
+                    {% elif listing.deal_type == 'free' %}
+                        Бесплатно
+                    {% else %}
+                        Договорная
+                    {% endif %}
+                </p>
+
+                <!-- причина отклонения для автора / модератора -->
+                {% if listing.status == 'rejected' and listing.rejection_reason %}
+                    <div class="alert alert-danger" role="alert">
+                        <strong>Причина отклонения:</strong> {{ listing.rejection_reason }}
+                    </div>
+                {% endif %}
+
+                <!-- кнопки автора (удаление строго через POST) -->
+                {% if is_author %}
+                    <div class="d-flex flex-wrap gap-2 mb-4">
+                        <a class="btn ls-btn ls-btn-edit" href="{% url 'listings:edit' listing.pk %}">
+                            Редактировать
+                        </a>
+                        <form method="post" action="{% url 'listings:delete' listing.pk %}">
+                            {% csrf_token %}
+                            <button class="btn ls-btn ls-btn-delete" type="submit">
+                                Удалить
+                            </button>
+                        </form>
+                    </div>
+                {% endif %}
+
+                <h2 class="h5 mb-2">Описание</h2>
+                <p class="mb-0">{{ listing.description|linebreaksbr }}</p>
+            </div>
+        </div>
+
+        <!-- контейнер под карту объявления -->
+        <div class="card ls-card mb-4">
+            <div class="card-header ls-card-header">
+                <h2 class="h5 mb-0">Расположение</h2>
+            </div>
+            <div class="card-body">
+                <p class="mb-2"><strong>Адрес:</strong> {{ listing.address_text }}</p>
+                <p class="small text-muted mb-3">
+                    Координаты: {{ listing.latitude|unlocalize }}, {{ listing.longitude|unlocalize }}
+                </p>
+                <div id="detail-map"
+                     class="map-container ls-map-box"
+                     data-lat="{{ listing.latitude|unlocalize }}"
+                     data-lng="{{ listing.longitude|unlocalize }}"
+                     data-title="{{ listing.title }}">
+                </div>
+            </div>
+        </div>
+
+        <!-- секция откликов (на Уровне 4 выносится в partials/_response_list.html) -->
+        <div id="responses-section"></div>
+    </div>
+
+    <!-- правая колонка: продавец и детали -->
+    <div class="col-lg-4">
+        <div class="card ls-card">
+            <div class="card-header ls-card-header">
+                <h2 class="h5 mb-0">Продавец</h2>
+            </div>
+            <div class="card-body">
+                <p class="mb-2"><strong>Имя:</strong> {{ listing.author.username }}</p>
+                {% if listing.author.city %}
+                    <p class="mb-2"><strong>Город:</strong> {{ listing.author.city }}</p>
+                {% endif %}
+                <p class="small text-muted mb-0">
+                    Опубликовано: {{ listing.created_at|date:'d.m.Y H:i' }}
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock content %}
