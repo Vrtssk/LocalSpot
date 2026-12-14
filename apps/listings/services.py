@@ -241,12 +241,17 @@ def update_response_status(
 ) -> ListingResponse:
     if response_obj.listing.author_id != seller.pk:
         raise PermissionDenied("Только автор объявления может менять статус отклика.")
-    if response_obj.status != ListingResponse.Status.PENDING:
-        raise ValidationError("Статус этого отклика уже был изменён.")
     if new_status not in {ListingResponse.Status.ACCEPTED, ListingResponse.Status.REJECTED}:
         raise ValidationError("Недопустимый статус отклика.")
 
-    response_obj.status = new_status
-    response_obj.save(update_fields=["status"])
+    with transaction.atomic():
+        updated = ListingResponse.objects.filter(
+            pk=response_obj.pk,
+            status=ListingResponse.Status.PENDING,
+        ).update(status=new_status)
+        if updated == 0:
+            raise ValidationError("Статус этого отклика уже был изменён.")
+        response_obj.status = new_status
+
     send_response_status_notification(response_obj)
     return response_obj

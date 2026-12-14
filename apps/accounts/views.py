@@ -28,6 +28,7 @@ from apps.accounts.services import (
 User = get_user_model()
 
 LOGIN_RATE_LIMIT = 10
+LOGIN_IP_RATE_LIMIT = 20
 LOGIN_RATE_WINDOW_SECONDS = 300
 REGISTER_RATE_LIMIT = 10
 REGISTER_RATE_WINDOW_SECONDS = 900
@@ -54,13 +55,19 @@ def register_view(request):
     if request.method == "POST":
         client_ip = _client_ip(request)
         if is_rate_limited("register", client_ip, REGISTER_RATE_LIMIT):
-            form = RegisterForm(request.POST)
-            form.add_error(None, "Слишком много попыток регистрации. Попробуйте позже.")
+            messages.error(request, "Слишком много попыток регистрации. Попробуйте позже.")
+            form = RegisterForm(
+                initial={
+                    "username": request.POST.get("username", ""),
+                    "email": request.POST.get("email", ""),
+                    "city": request.POST.get("city", ""),
+                }
+            )
             return render(request, "accounts/register.html", {"form": form}, status=429)
 
+        record_rate_limit_hit("register", client_ip, REGISTER_RATE_WINDOW_SECONDS)
         form = RegisterForm(request.POST)
         if form.is_valid():
-            record_rate_limit_hit("register", client_ip, REGISTER_RATE_WINDOW_SECONDS)
             user = form.save()
             login(request, user)
             messages.success(request, "Регистрация прошла успешно.")
@@ -78,11 +85,17 @@ def login_view(request):
     next_url = request.POST.get("next") or request.GET.get("next") or ""
 
     if request.method == "POST":
+        client_ip = _client_ip(request)
         username = (request.POST.get("username") or "").strip().lower()
-        rate_id = f"{_client_ip(request)}:{username}"
-        if is_rate_limited("login", rate_id, LOGIN_RATE_LIMIT):
-            form = LoginForm(request, data=request.POST)
-            form.add_error(None, "Слишком много неудачных попыток входа. Попробуйте через 5 минут.")
+        rate_id = f"{client_ip}:{username}"
+        if is_rate_limited("login", rate_id, LOGIN_RATE_LIMIT) or is_rate_limited(
+            "login_ip", client_ip, LOGIN_IP_RATE_LIMIT
+        ):
+            messages.error(
+                request,
+                "Слишком много неудачных попыток входа. Попробуйте через 5 минут.",
+            )
+            form = LoginForm(request, initial={"username": request.POST.get("username", "")})
             return render(
                 request,
                 "accounts/login.html",
@@ -102,6 +115,7 @@ def login_view(request):
                 return redirect(next_url)
             return _redirect_catalog()
         record_rate_limit_hit("login", rate_id, LOGIN_RATE_WINDOW_SECONDS)
+        record_rate_limit_hit("login_ip", client_ip, LOGIN_RATE_WINDOW_SECONDS)
     else:
         form = LoginForm(request)
 
