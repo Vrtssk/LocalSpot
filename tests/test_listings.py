@@ -218,7 +218,36 @@ def test_catalog_filters_by_category_deal_type_price_and_sort(client):
             "sort": "price_desc",
         },
     )
+    assert res_desc.status_code == 200
     assert [item.pk for item in res_desc.context["page_obj"]] == [expensive.pk, cheap.pk]
+
+
+@pytest.mark.django_db
+def test_catalog_filter_state_flags(client):
+    home = client.get(reverse("listings:catalog"))
+    assert home.status_code == 200
+    assert home.context["has_active_filters"] is False
+    assert home.context["show_catalog_filters"] is False
+
+    paginated = client.get(reverse("listings:catalog"), {"page": 2})
+    assert paginated.context["has_active_filters"] is False
+    assert paginated.context["show_catalog_filters"] is False
+
+    empty_search = client.get(reverse("listings:catalog"), {"q": ""})
+    assert empty_search.context["has_active_filters"] is False
+    assert empty_search.context["show_catalog_filters"] is True
+
+    with_query = client.get(reverse("listings:catalog"), {"q": "велосипед"})
+    assert with_query.context["has_active_filters"] is True
+    assert with_query.context["show_catalog_filters"] is True
+
+    with_category = client.get(reverse("listings:catalog"), {"category": "electronics"})
+    assert with_category.context["has_active_filters"] is True
+    assert with_category.context["show_catalog_filters"] is True
+
+    with_price = client.get(reverse("listings:catalog"), {"min_price": "500"})
+    assert with_price.context["has_active_filters"] is True
+    assert with_price.context["show_catalog_filters"] is True
 
 
 @pytest.mark.django_db

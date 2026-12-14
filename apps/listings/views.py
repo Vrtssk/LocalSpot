@@ -19,6 +19,16 @@ from apps.listings.services import (
     update_response_status,
 )
 
+_CATALOG_FILTER_PARAMS = (
+    "q",
+    "category",
+    "deal_type",
+    "min_price",
+    "max_price",
+    "sort",
+    "bbox",
+)
+
 
 def _get_visible_responses(listing: Listing, user):
     if not user.is_authenticated:
@@ -32,11 +42,15 @@ def catalog_view(request):
     filter_form = ListingFilterForm(request.GET or None)
     qs = filter_listings_queryset(request.GET)
     page_obj = Paginator(qs, 12).get_page(request.GET.get("page"))
+    has_active_filters = any(request.GET.get(param, "").strip() for param in _CATALOG_FILTER_PARAMS)
+    show_catalog_filters = has_active_filters or ("q" in request.GET)
     context = {
         "page_obj": page_obj,
         "filter_form": filter_form,
         "categories": Category.objects.order_by("name"),
         "current_query": request.GET.get("q", "").strip(),
+        "has_active_filters": has_active_filters,
+        "show_catalog_filters": show_catalog_filters,
     }
     return render(request, "listings/catalog.html", context)
 
