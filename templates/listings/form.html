@@ -1,26 +1,194 @@
-<!doctype html>
-<html lang="ru">
-<head>
-    <meta charset="utf-8">
-    <title>{% if is_edit %}Редактирование объявления{% else %}Новое объявление{% endif %} — LocalSpot</title>
-</head>
-<body>
-    <h1>{% if is_edit %}Редактирование: {{ listing.title }}{% else %}Новое объявление{% endif %}</h1>
+{% extends 'base.html' %}
+{% load l10n %}
 
-    {% if messages %}
-        <ul>
-            {% for message in messages %}
-                <li>{{ message }}</li>
-            {% endfor %}
-        </ul>
-    {% endif %}
+{% block title %}{% if is_edit %}Редактирование объявления{% else %}Новое объявление{% endif %} — LocalSpot{% endblock title %}
 
-    <form method="post" enctype="multipart/form-data">
-        {% csrf_token %}
-        {{ form.as_p }}
-        <button type="submit">{% if is_edit %}Сохранить{% else %}Опубликовать{% endif %}</button>
-    </form>
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <h1 class="h2 mb-0 ls-page-title">
+                {% if is_edit %}Редактировать объявление{% else %}Новое объявление{% endif %}
+            </h1>
+            <a class="btn btn-sm ls-btn ls-btn-return-to-catalog" href="{% url 'listings:catalog' %}">
+                В каталог
+            </a>
+        </div>
 
-    <p><a href="{% url 'listings:catalog' %}">Вернуться в каталог</a></p>
-</body>
-</html>
+        <div class="card ls-card">
+            <div class="card-body p-4">
+                <!-- enctype="multipart/form-data" нужен для загрузки фото -->
+                <form method="post" enctype="multipart/form-data">
+                    {% csrf_token %}
+
+                    {% if form.non_field_errors %}
+                        <div class="alert alert-danger" role="alert">
+                            {% for error in form.non_field_errors %}
+                                <div>{{ error }}</div>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+
+                    <div class="mb-3">
+                        <label class="form-label" for="{{ form.title.id_for_label }}">{{ form.title.label }}</label>
+                        <input type="text"
+                               name="{{ form.title.html_name }}"
+                               id="{{ form.title.id_for_label }}"
+                               value="{{ form.title.value|default:'' }}"
+                               class="form-control{% if form.title.errors %} is-invalid{% endif %}"
+                               required>
+                        {% for error in form.title.errors %}
+                            <div class="invalid-feedback d-block">{{ error }}</div>
+                        {% endfor %}
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-4">
+                            <label class="form-label" for="{{ form.category.id_for_label }}">{{ form.category.label }}</label>
+                            <select name="{{ form.category.html_name }}"
+                                    id="{{ form.category.id_for_label }}"
+                                    class="form-select{% if form.category.errors %} is-invalid{% endif %}"
+                                    required>
+                                <option value="">Выберите категорию</option>
+                                {% for cat in form.category.field.queryset %}
+                                    <option value="{{ cat.pk }}"
+                                            {% if form.category.value|stringformat:'s' == cat.pk|stringformat:'s' %}selected{% endif %}>
+                                        {{ cat.name }}
+                                    </option>
+                                {% endfor %}
+                            </select>
+                            {% for error in form.category.errors %}
+                                <div class="invalid-feedback d-block">{{ error }}</div>
+                            {% endfor %}
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label" for="{{ form.deal_type.id_for_label }}">{{ form.deal_type.label }}</label>
+                            <select name="{{ form.deal_type.html_name }}"
+                                    id="{{ form.deal_type.id_for_label }}"
+                                    class="form-select{% if form.deal_type.errors %} is-invalid{% endif %}"
+                                    required>
+                                <option value="">Выберите тип сделки</option>
+                                {% for val, label in form.deal_type.field.choices %}
+                                    {% if val %}
+                                        <option value="{{ val }}"
+                                                {% if form.deal_type.value == val %}selected{% endif %}>
+                                            {{ label }}
+                                        </option>
+                                    {% endif %}
+                                {% endfor %}
+                            </select>
+                            {% for error in form.deal_type.errors %}
+                                <div class="invalid-feedback d-block">{{ error }}</div>
+                            {% endfor %}
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label" for="{{ form.price.id_for_label }}">{{ form.price.label }}</label>
+                            <input type="number"
+                                   step="0.01"
+                                   min="0"
+                                   name="{{ form.price.html_name }}"
+                                   id="{{ form.price.id_for_label }}"
+                                   value="{{ form.price.value|unlocalize|default:'' }}"
+                                   class="form-control{% if form.price.errors %} is-invalid{% endif %}"
+                                   placeholder="Необязательно">
+                            {% for error in form.price.errors %}
+                                <div class="invalid-feedback d-block">{{ error }}</div>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label" for="{{ form.description.id_for_label }}">{{ form.description.label }}</label>
+                        <textarea name="{{ form.description.html_name }}"
+                                  id="{{ form.description.id_for_label }}"
+                                  rows="5"
+                                  class="form-control{% if form.description.errors %} is-invalid{% endif %}"
+                                  required>{{ form.description.value|default:'' }}</textarea>
+                        {% for error in form.description.errors %}
+                            <div class="invalid-feedback d-block">{{ error }}</div>
+                        {% endfor %}
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label" for="{{ form.address_text.id_for_label }}">{{ form.address_text.label }}</label>
+                        <input type="text"
+                               name="{{ form.address_text.html_name }}"
+                               id="{{ form.address_text.id_for_label }}"
+                               value="{{ form.address_text.value|default:'' }}"
+                               class="form-control{% if form.address_text.errors %} is-invalid{% endif %}"
+                               placeholder="Город, улица, ориентир"
+                               required>
+                        {% for error in form.address_text.errors %}
+                            <div class="invalid-feedback d-block">{{ error }}</div>
+                        {% endfor %}
+                    </div>
+
+                    <!-- координаты с unlocalize, чтобы в ru-ru не было запятой -->
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label" for="{{ form.latitude.id_for_label }}">{{ form.latitude.label }}</label>
+                            <input type="number"
+                                   step="any"
+                                   name="{{ form.latitude.html_name }}"
+                                   id="{{ form.latitude.id_for_label }}"
+                                   value="{{ form.latitude.value|unlocalize|default:'' }}"
+                                   class="form-control{% if form.latitude.errors %} is-invalid{% endif %}"
+                                   placeholder="55.751244"
+                                   required>
+                            {% for error in form.latitude.errors %}
+                                <div class="invalid-feedback d-block">{{ error }}</div>
+                            {% endfor %}
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label" for="{{ form.longitude.id_for_label }}">{{ form.longitude.label }}</label>
+                            <input type="number"
+                                   step="any"
+                                   name="{{ form.longitude.html_name }}"
+                                   id="{{ form.longitude.id_for_label }}"
+                                   value="{{ form.longitude.value|unlocalize|default:'' }}"
+                                   class="form-control{% if form.longitude.errors %} is-invalid{% endif %}"
+                                   placeholder="37.618423"
+                                   required>
+                            {% for error in form.longitude.errors %}
+                                <div class="invalid-feedback d-block">{{ error }}</div>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <!-- контейнер под карту выбора точки -->
+                    <div id="picker-map" class="map-container ls-map-box mb-3"></div>
+
+                    <div class="form-check mb-4">
+                        <input type="checkbox"
+                               name="{{ form.save_as_draft.html_name }}"
+                               id="{{ form.save_as_draft.id_for_label }}"
+                               class="form-check-input"
+                               {% if form.save_as_draft.value %}checked{% endif %}>
+                        <label class="form-check-label" for="{{ form.save_as_draft.id_for_label }}">
+                            {{ form.save_as_draft.label }}
+                        </label>
+                    </div>
+
+                    <div class="d-flex flex-wrap gap-2">
+                        <button class="btn ls-btn {% if is_edit %}ls-btn-save{% else %}ls-btn-place-an-ad{% endif %}" type="submit">
+                            {% if is_edit %}Сохранить изменения{% else %}Опубликовать{% endif %}
+                        </button>
+                        {% if is_edit and listing %}
+                            <a class="btn ls-btn ls-btn-reset" href="{% url 'listings:detail' listing.pk %}">
+                                Отмена
+                            </a>
+                        {% else %}
+                            <a class="btn ls-btn ls-btn-reset" href="{% url 'listings:catalog' %}">
+                                Отмена
+                            </a>
+                        {% endif %}
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock content %}
