@@ -1,23 +1,32 @@
 <!-- сетка объявлений и пагинация (корневой #listing-grid для будущего HTMX) -->
 <div id="listing-grid">
-    <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-4">
-        {% for listing in page_obj %}
-            <div class="col">
-                {% include 'listings/partials/_listing_card.html' %}
-            </div>
-        {% empty %}
-            <div class="col-12">
+    {% if page_obj %}
+        <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-4">
+            {% for listing in page_obj %}
+                <div class="col">
+                    {% include 'listings/partials/_listing_card.html' %}
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <!-- заглушка по центру, если объявлений нет -->
+        <div class="row justify-content-center">
+            <div class="col-md-8 col-lg-6">
                 <div class="card ls-card">
                     <div class="card-body text-center py-4">
-                        <p class="mb-2">Объявления по вашему запросу не найдены.</p>
-                        <a class="btn btn-sm ls-btn ls-btn-return-to-catalog" href="{% url 'listings:catalog' %}">
-                            Сбросить фильтры
-                        </a>
+                        {% if has_active_filters %}
+                            <p class="mb-2">Объявления по вашему запросу не найдены.</p>
+                            <a class="btn btn-sm ls-btn ls-btn-return-to-catalog" href="{% url 'listings:catalog' %}">
+                                Сбросить фильтры
+                            </a>
+                        {% else %}
+                            <p class="mb-0">Объявления не найдены.</p>
+                        {% endif %}
                     </div>
                 </div>
             </div>
-        {% endfor %}
-    </div>
+        </div>
+    {% endif %}
 
     {% include 'includes/_pagination.html' %}
 </div>
