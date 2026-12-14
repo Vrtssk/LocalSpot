@@ -121,6 +121,8 @@ def create_listing(author, cleaned_data: dict, files=None) -> Listing:
 def update_listing(listing: Listing, actor, cleaned_data: dict, files=None) -> Listing:
     if listing.author_id != actor.pk and not is_moderator(actor):
         raise PermissionDenied("Нельзя редактировать чужое объявление.")
+    if listing.status == Listing.Status.ARCHIVED:
+        raise PermissionDenied("Нельзя редактировать архивное объявление.")
 
     data = dict(cleaned_data)
     save_as_draft = data.pop("save_as_draft", None)
@@ -158,19 +160,24 @@ def archive_or_delete_listing(listing: Listing, actor) -> Listing:
     return listing
 
 
+def _sanitize_header_text(value: str) -> str:
+    return " ".join(str(value).replace("\r", " ").replace("\n", " ").split())
+
+
 def send_new_response_notification(response: ListingResponse) -> None:
     listing = response.listing
     seller = listing.author
+    safe_title = _sanitize_header_text(listing.title)
     offered_price_line = (
         f"Предложенная цена: {response.offered_price}\n"
         if response.offered_price is not None
         else ""
     )
-    subject = f"Новый отклик на объявление «{listing.title}»"
+    subject = f"Новый отклик на объявление «{safe_title}»"
     message = (
         f"Здравствуйте, {seller.username}!\n\n"
         f"Пользователь {response.buyer.username} откликнулся на ваше объявление "
-        f"«{listing.title}».\n"
+        f"«{safe_title}».\n"
         f"{offered_price_line}"
         f"Контакты покупателя: {response.contact_info}\n"
         f"Сообщение: {response.message}\n"
@@ -210,11 +217,12 @@ def create_listing_response(listing: Listing, buyer, data: dict) -> ListingRespo
 def send_response_status_notification(response_obj: ListingResponse) -> None:
     listing = response_obj.listing
     buyer = response_obj.buyer
+    safe_title = _sanitize_header_text(listing.title)
     status_label = response_obj.get_status_display()
-    subject = f"Статус вашего отклика на «{listing.title}» обновлён"
+    subject = f"Статус вашего отклика на «{safe_title}» обновлён"
     message = (
         f"Здравствуйте, {buyer.username}!\n\n"
-        f"Продавец обновил статус вашего отклика на объявление «{listing.title}».\n"
+        f"Продавец обновил статус вашего отклика на объявление «{safe_title}».\n"
         f"Новый статус: {status_label}.\n"
     )
     send_mail(
@@ -233,6 +241,8 @@ def update_response_status(
 ) -> ListingResponse:
     if response_obj.listing.author_id != seller.pk:
         raise PermissionDenied("Только автор объявления может менять статус отклика.")
+    if response_obj.status != ListingResponse.Status.PENDING:
+        raise ValidationError("Статус этого отклика уже был изменён.")
     if new_status not in {ListingResponse.Status.ACCEPTED, ListingResponse.Status.REJECTED}:
         raise ValidationError("Недопустимый статус отклика.")
 

@@ -89,6 +89,8 @@ def listing_edit_view(request, pk: int):
     )
     if listing.author_id != request.user.pk and not is_moderator(request.user):
         raise PermissionDenied("Нельзя редактировать чужое объявление.")
+    if listing.status == Listing.Status.ARCHIVED:
+        raise PermissionDenied("Нельзя редактировать архивное объявление.")
 
     if request.method == "POST":
         form = ListingForm(request.POST, request.FILES, instance=listing)
