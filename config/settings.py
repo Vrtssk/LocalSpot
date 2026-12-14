@@ -25,6 +25,7 @@ INSTALLED_APPS = [
     "apps.core",
     "apps.accounts",
     "apps.listings",
+    "apps.moderation",
 ]
 
 MIDDLEWARE = [
@@ -82,7 +83,7 @@ AUTH_USER_MODEL = "accounts.User"
 LOGIN_URL = "accounts:login"
 LOGIN_REDIRECT_URL = "/"
 LOGOUT_REDIRECT_URL = "/"
-AUTO_PUBLISH_IN_DEV = env.bool("AUTO_PUBLISH_IN_DEV", default=DEBUG)
+AUTO_PUBLISH_IN_DEV = False
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},

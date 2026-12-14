@@ -1,0 +1,77 @@
+{% extends 'base.html' %}
+
+{% block title %}Жалобы пользователей — LocalSpot{% endblock title %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <h1 class="h2 mb-0 ls-page-title">Открытые жалобы</h1>
+    <div class="d-flex gap-2">
+        <a class="btn btn-sm ls-btn ls-btn-reset" href="{% url 'moderation:queue' %}">
+            На проверке ({{ pending_count }})
+        </a>
+        <a class="btn btn-sm ls-btn ls-btn-find" href="{% url 'moderation:reports' %}">
+            Жалобы ({{ reports|length }})
+        </a>
+    </div>
+</div>
+
+{% for rep in reports %}
+    <div class="card ls-card mb-3">
+        <div class="card-body p-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+                <div>
+                    <span class="badge bg-danger me-1">{{ rep.get_reason_display }}</span>
+                    <span class="small text-muted">
+                        От: <strong>{{ rep.reporter.username }}</strong>
+                        &middot; {{ rep.created_at|date:'d.m.Y H:i' }}
+                    </span>
+                    <h2 class="h5 mt-2 mb-1">
+                        Объявление:
+                        <a href="{% url 'listings:detail' rep.listing.pk %}" class="text-decoration-none">
+                            {{ rep.listing.title }}
+                        </a>
+                        <span class="small text-muted">(автор: {{ rep.listing.author.username }})</span>
+                    </h2>
+                </div>
+            </div>
+
+            {% if rep.comment %}
+                <p class="mb-3">{{ rep.comment|linebreaksbr }}</p>
+            {% endif %}
+
+            <div class="d-flex flex-wrap gap-2">
+                <form method="post" action="{% url 'moderation:report_resolve' rep.pk %}" class="d-inline">
+                    {% csrf_token %}
+                    <input type="hidden" name="decision" value="resolved">
+                    <input type="hidden" name="hide_listing" value="1">
+                    <button class="btn btn-sm ls-btn ls-btn-delete" type="submit">
+                        Принять и скрыть объявление
+                    </button>
+                </form>
+
+                <form method="post" action="{% url 'moderation:report_resolve' rep.pk %}" class="d-inline">
+                    {% csrf_token %}
+                    <input type="hidden" name="decision" value="resolved">
+                    <button class="btn btn-sm ls-btn ls-btn-save" type="submit">
+                        Закрыть жалобу (без скрытия)
+                    </button>
+                </form>
+
+                <form method="post" action="{% url 'moderation:report_resolve' rep.pk %}" class="d-inline">
+                    {% csrf_token %}
+                    <input type="hidden" name="decision" value="dismissed">
+                    <button class="btn btn-sm ls-btn ls-btn-reset" type="submit">
+                        Отклонить жалобу
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+{% empty %}
+    <div class="card ls-card">
+        <div class="card-body p-4 text-center text-muted">
+            Открытых жалоб сейчас нет.
+        </div>
+    </div>
+{% endfor %}
+{% endblock content %}

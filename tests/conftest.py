@@ -1,6 +1,7 @@
 import pytest
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
+from django.test import Client
 
 
 # изолируем медиа, почту и кэш, чтобы тесты не засоряли локальную среду и не влияли друг на друга
@@ -27,13 +28,15 @@ def authenticated_user(db):
 
 
 @pytest.fixture
-def authenticated_client(client, authenticated_user):
+def authenticated_client(authenticated_user):
+    client = Client()
     client.force_login(authenticated_user)
     return client
 
 
 @pytest.fixture
-def moderator_client(db, client):
+def moderator_client(db):
+    client = Client()
     user_model = get_user_model()
     mod = user_model.objects.create_user(
         username="test_mod",
