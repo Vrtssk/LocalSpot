@@ -83,4 +83,4 @@ AUTH_USER_MODEL = "accounts.User"
 LOGIN_URL = "accounts:login"
 LOGIN_REDIRECT_URL = "/"
 LOGOUT_REDIRECT_URL = "/"
-AUTO_PUBLISH_IN_DEV = env.bool("AUTO_PUBLISH_IN_DEV", default=False)
+AUTO_PUBLISH_IN_DEV = False

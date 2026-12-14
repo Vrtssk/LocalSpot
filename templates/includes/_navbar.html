@@ -50,7 +50,7 @@
                         Разместить объявление
                     </a>
 
-                    {% if user.role == "moderator" or user.role == "admin" %}
+                    {% if user.role == "moderator" or user.role == "admin" or user.is_staff or user.is_superuser %}
                         {% url 'moderation:queue' as moderation_queue_url %}
                         {% if moderation_queue_url %}
                             <a class="btn btn-sm ls-btn ls-btn-moderation" href="{{ moderation_queue_url }}">
@@ -80,4 +80,4 @@
         </div>
 
     </div>
-</nav> 
+</nav>

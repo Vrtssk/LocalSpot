@@ -1,4 +1,5 @@
 import uuid
+import warnings
 from decimal import Decimal, InvalidOperation
 from io import BytesIO
 
@@ -9,7 +10,7 @@ from django.core.mail import send_mail
 from django.db import IntegrityError, transaction
 from django.db.models import F, Max, Q, QuerySet
 from django.urls import reverse
-from PIL import Image, ImageOps, UnidentifiedImageError
+from PIL import Image, ImageOps
 
 from apps.accounts.decorators import is_moderator
 from apps.listings.models import Category, Listing, ListingImage, ListingResponse
@@ -17,7 +18,7 @@ from apps.listings.models import Category, Listing, ListingImage, ListingRespons
 MAX_IMAGES_PER_LISTING = 5
 MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024
 MAX_IMAGE_DIMENSION = (1600, 1600)
-ALLOWED_IMAGE_FORMATS = {"JPEG", "PNG", "WEBP"}
+ALLOWED_IMAGE_FORMATS = ("JPEG", "PNG", "WEBP")
 
 
 def _parse_decimal(raw_value) -> Decimal | None:
@@ -57,62 +58,51 @@ def _extract_uploaded_images(files) -> list:
     return list(files)
 
 
+@transaction.atomic
 def process_and_save_images(listing: Listing, files) -> list[ListingImage]:
     uploaded_files = _extract_uploaded_images(files)
     if not uploaded_files:
         return []
 
-    existing_count = listing.images.count()
-    if existing_count + len(uploaded_files) > MAX_IMAGES_PER_LISTING:
+    # При параллельных загрузках проверяем лимит под блокировкой, без кэша prefetch.
+    Listing.objects.select_for_update().get(pk=listing.pk)
+    images = ListingImage.objects.filter(listing=listing)
+    if images.count() + len(uploaded_files) > MAX_IMAGES_PER_LISTING:
         raise ValidationError(
             f"Можно прикрепить не более {MAX_IMAGES_PER_LISTING} фотографий к объявлению."
         )
 
     processed_payloads: list[bytes] = []
     for uploaded in uploaded_files:
-        file_size = getattr(uploaded, "size", None)
-        if file_size is not None and file_size > MAX_IMAGE_SIZE_BYTES:
+        if uploaded.size > MAX_IMAGE_SIZE_BYTES:
             raise ValidationError("Размер каждой фотографии не должен превышать 5 МБ.")
 
         try:
-            uploaded.seek(0)
-            with Image.open(uploaded) as img:
-                detected_format = (img.format or "").upper()
-                img.verify()
+            with warnings.catch_warnings():
+                warnings.simplefilter("error", Image.DecompressionBombWarning)
+                uploaded.seek(0)
+                with Image.open(uploaded, formats=ALLOWED_IMAGE_FORMATS) as img:
+                    img.verify()
+                uploaded.seek(0)
+                with Image.open(uploaded, formats=ALLOWED_IMAGE_FORMATS) as img:
+                    rgb_img = ImageOps.exif_transpose(img).convert("RGB")
+                    rgb_img.thumbnail(MAX_IMAGE_DIMENSION)
+                    buf = BytesIO()
+                    rgb_img.save(buf, format="JPEG", quality=85, optimize=True)
+                    processed_payloads.append(buf.getvalue())
         except (
-            UnidentifiedImageError,
             Image.DecompressionBombError,
+            Image.DecompressionBombWarning,
             OSError,
+            SyntaxError,
             ValueError,
+            EOFError,
         ) as exc:
             raise ValidationError(
                 "Файл повреждён или не является изображением (допустимы JPEG, PNG, WEBP)."
             ) from exc
 
-        if detected_format not in ALLOWED_IMAGE_FORMATS:
-            raise ValidationError("Допустимы только изображения форматов JPEG, PNG и WEBP.")
-
-        try:
-            uploaded.seek(0)
-            with Image.open(uploaded) as raw_img:
-                rgb_img = ImageOps.exif_transpose(raw_img).convert("RGB")
-                rgb_img.thumbnail(MAX_IMAGE_DIMENSION)
-                buf = BytesIO()
-                rgb_img.save(buf, format="JPEG", quality=85, optimize=True)
-                jpeg_bytes = buf.getvalue()
-        except (
-            UnidentifiedImageError,
-            Image.DecompressionBombError,
-            OSError,
-            ValueError,
-        ) as exc:
-            raise ValidationError("Не удалось обработать загруженное изображение.") from exc
-
-        if len(jpeg_bytes) > MAX_IMAGE_SIZE_BYTES:
-            raise ValidationError("Размер обработанной фотографии превышает 5 МБ.")
-        processed_payloads.append(jpeg_bytes)
-
-    max_order = listing.images.aggregate(max_order=Max("sort_order"))["max_order"]
+    max_order = images.aggregate(max_order=Max("sort_order"))["max_order"]
     start_order = 0 if max_order is None else max_order + 1
 
     saved_images: list[ListingImage] = []
@@ -219,27 +209,22 @@ def update_listing(listing: Listing, actor, cleaned_data: dict, files=None) -> L
         raise PermissionDenied("Нельзя редактировать чужое объявление.")
 
     data = dict(cleaned_data)
-    save_as_draft = data.pop("save_as_draft", None)
+    save_as_draft = data.pop("save_as_draft", False)
 
     for field, value in data.items():
         setattr(listing, field, value)
 
-    if save_as_draft is True:
+    if save_as_draft:
         listing.status = Listing.Status.DRAFT
-    elif listing.status == Listing.Status.PUBLISHED and not getattr(
-        settings, "AUTO_PUBLISH_IN_DEV", False
-    ):
-        listing.status = Listing.Status.PENDING_MODERATION
-        listing.rejection_reason = ""
-    elif listing.status in (Listing.Status.DRAFT, Listing.Status.REJECTED) and (
-        save_as_draft is False
-    ):
+    else:
         listing.status = (
             Listing.Status.PUBLISHED
-            if getattr(settings, "AUTO_PUBLISH_IN_DEV", False)
+            if settings.AUTO_PUBLISH_IN_DEV
             else Listing.Status.PENDING_MODERATION
         )
-        listing.rejection_reason = ""
+    listing.rejection_reason = ""
+    listing.reviewed_by = None
+    listing.reviewed_at = None
 
     with transaction.atomic():
         listing.save()

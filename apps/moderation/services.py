@@ -28,52 +28,38 @@ def create_report(listing: Listing, reporter, data: dict) -> Report:
         raise ValidationError("Вы уже отправляли жалобу на это объявление.") from exc
 
 
-def approve_listing(listing: Listing, moderator) -> Listing:
+def _review_listing(listing: Listing, moderator, status: str, reason: str = "") -> Listing:
     if not is_moderator(moderator):
         raise PermissionDenied("Недостаточно прав для модерации.")
-
-    now = timezone.now()
-    with transaction.atomic():
-        listing.status = Listing.Status.PUBLISHED
-        listing.rejection_reason = ""
-        listing.reviewed_by = moderator
-        listing.reviewed_at = now
-        listing.save(
-            update_fields=[
-                "status",
-                "rejection_reason",
-                "reviewed_by",
-                "reviewed_at",
-                "updated_at",
-            ]
-        )
-    return listing
-
-
-def reject_listing(listing: Listing, moderator, rejection_reason: str) -> Listing:
-    if not is_moderator(moderator):
-        raise PermissionDenied("Недостаточно прав для модерации.")
-
-    reason = (rejection_reason or "").strip()
-    if not reason:
+    if status == Listing.Status.REJECTED and not reason:
         raise ValidationError("Укажите причину отклонения объявления.")
 
     now = timezone.now()
-    with transaction.atomic():
-        listing.status = Listing.Status.REJECTED
-        listing.rejection_reason = reason
-        listing.reviewed_by = moderator
-        listing.reviewed_at = now
-        listing.save(
-            update_fields=[
-                "status",
-                "rejection_reason",
-                "reviewed_by",
-                "reviewed_at",
-                "updated_at",
-            ]
-        )
+    updated = Listing.objects.filter(
+        pk=listing.pk,
+        status=Listing.Status.PENDING_MODERATION,
+        updated_at=listing.updated_at,
+    ).update(
+        status=status,
+        rejection_reason=reason,
+        reviewed_by=moderator,
+        reviewed_at=now,
+        updated_at=now,
+    )
+    if not updated:
+        raise ValidationError("Объявление уже проверено или изменено. Обновите очередь.")
+    listing.refresh_from_db()
     return listing
+
+
+def approve_listing(listing: Listing, moderator) -> Listing:
+    return _review_listing(listing, moderator, Listing.Status.PUBLISHED)
+
+
+def reject_listing(listing: Listing, moderator, rejection_reason: str) -> Listing:
+    return _review_listing(
+        listing, moderator, Listing.Status.REJECTED, (rejection_reason or "").strip()
+    )
 
 
 def resolve_report(

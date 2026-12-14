@@ -229,6 +229,10 @@ def test_report_creation_uniqueness_and_moderator_resolution(client, moderator_c
 
     # обычный пользователь подаёт жалобу
     client.force_login(reporter)
+    form_page = client.get(reverse("moderation:report_create", args=[listing.pk]))
+    assert '<select name="reason"' in form_page.content.decode()
+    assert 'value="fraud"' in form_page.content.decode()
+    assert '<textarea name="comment"' in form_page.content.decode()
     r_rep = client.post(
         reverse("moderation:report_create", args=[listing.pk]),
         {"reason": Report.Reason.FRAUD, "comment": "Просит перевод на чужую карту"},
@@ -257,3 +261,76 @@ def test_report_creation_uniqueness_and_moderator_resolution(client, moderator_c
     assert report.resolved_by is not None
     assert report.resolved_at is not None
     assert listing.status == Listing.Status.ARCHIVED
+
+
+@pytest.mark.django_db
+def test_edit_adds_five_images_and_requeues_listing(authenticated_client, authenticated_user):
+    listing = ListingFactory(author=authenticated_user, reviewed_by=UserFactory(role="moderator"))
+    url = reverse("listings:edit", args=[listing.pk])
+    data = {
+        "title": listing.title,
+        "category": listing.category_id,
+        "deal_type": listing.deal_type,
+        "price": listing.price,
+        "description": listing.description,
+        "address_text": listing.address_text,
+        "latitude": listing.latitude,
+        "longitude": listing.longitude,
+    }
+    files = [
+        SimpleUploadedFile("photo.jpg", _make_image_bytes(fmt, (42, 24)))
+        for fmt in ("PNG", "WEBP", "JPEG", "PNG", "JPEG")
+    ]
+    assert authenticated_client.post(url, {**data, "images": files}).status_code == 302
+    listing.refresh_from_db()
+    assert listing.status == Listing.Status.PENDING_MODERATION
+    assert listing.reviewed_by is None
+    assert list(listing.images.values_list("sort_order", flat=True)) == list(range(5))
+    for photo in listing.images.all():
+        with Image.open(photo.image.path) as saved:
+            assert saved.format == "JPEG"
+            assert saved.size == (42, 24)
+
+    extra = SimpleUploadedFile("six.jpg", _make_image_bytes(size=(10, 10)))
+    response = authenticated_client.post(url, {**data, "title": "Изменено", "images": extra})
+    assert "не более 5" in response.content.decode()
+    listing.refresh_from_db()
+    assert listing.title == data["title"]
+    assert listing.images.count() == 5
+
+
+@pytest.mark.django_db
+def test_queue_rejects_stale_and_repeated_decisions(moderator_client):
+    listing = ListingFactory(status=Listing.Status.PENDING_MODERATION)
+    url = reverse("moderation:listing_decision", args=[listing.pk])
+    version = listing.updated_at.isoformat()
+    assert version in moderator_client.get(reverse("moderation:queue")).content.decode()
+    assert moderator_client.get(url).status_code == 405
+    listing.title = "Новая версия"
+    listing.save()
+    moderator_client.post(url, {"decision": "approve", "version": version})
+    listing.refresh_from_db()
+    assert listing.status == Listing.Status.PENDING_MODERATION
+    moderator_client.post(url, {"decision": "approve", "version": listing.updated_at.isoformat()})
+    moderator_client.post(url, {"decision": "reject", "rejection_reason": "Повтор"})
+    listing.refresh_from_db()
+    assert listing.status == Listing.Status.PUBLISHED
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("decision", ["dismissed", "resolved"])
+def test_close_report_without_hiding(moderator_client, decision):
+    report = Report.objects.create(
+        listing=ListingFactory(), reporter=UserFactory(), reason=Report.Reason.SPAM
+    )
+    url = reverse("moderation:report_resolve", args=[report.pk])
+    assert moderator_client.get(url).status_code == 405
+    assert url in moderator_client.get(reverse("moderation:reports")).content.decode()
+    moderator_client.post(url, {"decision": decision})
+    moderator_client.post(url, {"decision": "resolved", "hide_listing": "1"})
+    report.refresh_from_db()
+    assert report.status == decision
+    assert report.resolved_by.username == "test_mod"
+    assert report.resolved_at is not None
+    assert report.listing.status == Listing.Status.PUBLISHED
+    assert url not in moderator_client.get(reverse("moderation:reports")).content.decode()

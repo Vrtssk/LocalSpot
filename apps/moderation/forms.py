@@ -8,7 +8,8 @@ class ReportForm(forms.ModelForm):
         model = Report
         fields = ("reason", "comment")
         widgets = {
-            "comment": forms.Textarea(attrs={"rows": 3}),
+            "reason": forms.Select(attrs={"class": "form-select"}),
+            "comment": forms.Textarea(attrs={"rows": 3, "class": "form-control"}),
         }
 
     def clean_comment(self) -> str:

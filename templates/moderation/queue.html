@@ -61,6 +61,7 @@
                 <form method="post" action="{% url 'moderation:listing_decision' item.pk %}">
                     {% csrf_token %}
                     <input type="hidden" name="decision" value="approve">
+                    <input type="hidden" name="version" value="{{ item.updated_at.isoformat }}">
                     <button class="btn btn-sm ls-btn ls-btn-save" type="submit">
                         Одобрить
                     </button>
@@ -71,6 +72,7 @@
                       class="d-flex flex-grow-1 gap-2">
                     {% csrf_token %}
                     <input type="hidden" name="decision" value="reject">
+                    <input type="hidden" name="version" value="{{ item.updated_at.isoformat }}">
                     <input type="text"
                            name="rejection_reason"
                            class="form-control form-control-sm"

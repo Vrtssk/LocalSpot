@@ -1,5 +1,6 @@
 import pytest
 from django.contrib.auth import get_user_model
+from django.test import Client
 
 
 # изолируем медиа и почту, чтобы тесты не засоряли локальную media/ и не лезли в smtp
@@ -23,13 +24,15 @@ def authenticated_user(db):
 
 
 @pytest.fixture
-def authenticated_client(client, authenticated_user):
+def authenticated_client(authenticated_user):
+    client = Client()
     client.force_login(authenticated_user)
     return client
 
 
 @pytest.fixture
-def moderator_client(db, client):
+def moderator_client(db):
+    client = Client()
     user_model = get_user_model()
     mod = user_model.objects.create_user(
         username="test_mod",

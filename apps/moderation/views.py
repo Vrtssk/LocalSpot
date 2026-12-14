@@ -67,6 +67,11 @@ def moderation_queue_view(request):
 @require_POST
 def listing_decision_view(request, pk: int):
     listing = get_object_or_404(Listing, pk=pk)
+    version = request.POST.get("version")
+    if version and version != listing.updated_at.isoformat():
+        messages.error(request, "Объявление изменилось. Проверьте новую версию.")
+        return redirect("moderation:queue")
+
     raw_decision = (
         request.POST.get("decision")
         or request.POST.get("action")
