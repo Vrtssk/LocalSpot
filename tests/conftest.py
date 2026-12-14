@@ -1,15 +1,19 @@
 import pytest
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.test import Client
 
 
-# изолируем медиа и почту, чтобы тесты не засоряли локальную media/ и не лезли в smtp
+# изолируем медиа, почту и кэш, чтобы тесты не засоряли локальную среду и не влияли друг на друга
 @pytest.fixture(autouse=True)
 def isolated_test_environment(settings, tmp_path):
     media_dir = tmp_path / "media"
     media_dir.mkdir(parents=True, exist_ok=True)
     settings.MEDIA_ROOT = str(media_dir)
     settings.EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
+    cache.clear()
+    yield
+    cache.clear()
 
 
 @pytest.fixture

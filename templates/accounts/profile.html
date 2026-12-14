@@ -97,9 +97,11 @@
                             {% endif %}
                         </div>
 
-                        <a class="btn btn-sm ls-btn ls-btn-edit" href="{% url 'listings:edit' item.pk %}">
-                            Редактировать
-                        </a>
+                        {% if item.status != 'archived' %}
+                            <a class="btn btn-sm ls-btn ls-btn-edit" href="{% url 'listings:edit' item.pk %}">
+                                Редактировать
+                            </a>
+                        {% endif %}
                     </div>
                 {% empty %}
                     <div class="card-body">

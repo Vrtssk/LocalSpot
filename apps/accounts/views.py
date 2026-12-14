@@ -16,13 +16,29 @@ from apps.accounts.forms import (
     ResetPasswordForm,
 )
 from apps.accounts.services import (
+    clear_rate_limit,
     consume_reset_token,
     create_password_reset_token,
+    is_rate_limited,
+    record_rate_limit_hit,
     send_password_reset_email,
     verify_reset_token,
 )
 
 User = get_user_model()
+
+LOGIN_RATE_LIMIT = 10
+LOGIN_IP_RATE_LIMIT = 20
+LOGIN_RATE_WINDOW_SECONDS = 300
+REGISTER_RATE_LIMIT = 10
+REGISTER_RATE_WINDOW_SECONDS = 900
+FORGOT_IP_RATE_LIMIT = 10
+FORGOT_EMAIL_RATE_LIMIT = 3
+FORGOT_RATE_WINDOW_SECONDS = 900
+
+
+def _client_ip(request) -> str:
+    return request.META.get("REMOTE_ADDR", "unknown")
 
 
 def _redirect_catalog():
@@ -37,6 +53,19 @@ def register_view(request):
         return _redirect_catalog()
 
     if request.method == "POST":
+        client_ip = _client_ip(request)
+        if is_rate_limited("register", client_ip, REGISTER_RATE_LIMIT):
+            messages.error(request, "Слишком много попыток регистрации. Попробуйте позже.")
+            form = RegisterForm(
+                initial={
+                    "username": request.POST.get("username", ""),
+                    "email": request.POST.get("email", ""),
+                    "city": request.POST.get("city", ""),
+                }
+            )
+            return render(request, "accounts/register.html", {"form": form}, status=429)
+
+        record_rate_limit_hit("register", client_ip, REGISTER_RATE_WINDOW_SECONDS)
         form = RegisterForm(request.POST)
         if form.is_valid():
             user = form.save()
@@ -56,8 +85,27 @@ def login_view(request):
     next_url = request.POST.get("next") or request.GET.get("next") or ""
 
     if request.method == "POST":
+        client_ip = _client_ip(request)
+        username = (request.POST.get("username") or "").strip().lower()
+        rate_id = f"{client_ip}:{username}"
+        if is_rate_limited("login", rate_id, LOGIN_RATE_LIMIT) or is_rate_limited(
+            "login_ip", client_ip, LOGIN_IP_RATE_LIMIT
+        ):
+            messages.error(
+                request,
+                "Слишком много неудачных попыток входа. Попробуйте через 5 минут.",
+            )
+            form = LoginForm(request, initial={"username": request.POST.get("username", "")})
+            return render(
+                request,
+                "accounts/login.html",
+                {"form": form, "next": next_url},
+                status=429,
+            )
+
         form = LoginForm(request, data=request.POST)
         if form.is_valid():
+            clear_rate_limit("login", rate_id)
             login(request, form.get_user())
             if next_url and url_has_allowed_host_and_scheme(
                 next_url,
@@ -66,6 +114,8 @@ def login_view(request):
             ):
                 return redirect(next_url)
             return _redirect_catalog()
+        record_rate_limit_hit("login", rate_id, LOGIN_RATE_WINDOW_SECONDS)
+        record_rate_limit_hit("login_ip", client_ip, LOGIN_RATE_WINDOW_SECONDS)
     else:
         form = LoginForm(request)
 
@@ -112,14 +162,22 @@ def forgot_password_view(request):
         form = ForgotPasswordForm(request.POST)
         if form.is_valid():
             email = form.cleaned_data["email"]
-            user = User.objects.filter(email__iexact=email, is_active=True).first()
-            if user is not None:
-                raw_token = create_password_reset_token(user)
-                reset_path = (
-                    f"{reverse('accounts:reset_password')}?{urlencode({'token': raw_token})}"
-                )
-                reset_url = request.build_absolute_uri(reset_path)
-                send_password_reset_email(user, reset_url)
+            client_ip = _client_ip(request)
+            ip_limited = is_rate_limited("forgot_ip", client_ip, FORGOT_IP_RATE_LIMIT)
+            email_limited = is_rate_limited("forgot_email", email, FORGOT_EMAIL_RATE_LIMIT)
+
+            if not ip_limited and not email_limited:
+                record_rate_limit_hit("forgot_ip", client_ip, FORGOT_RATE_WINDOW_SECONDS)
+                record_rate_limit_hit("forgot_email", email, FORGOT_RATE_WINDOW_SECONDS)
+                user = User.objects.filter(email__iexact=email, is_active=True).first()
+                if user is not None:
+                    raw_token = create_password_reset_token(user)
+                    reset_path = (
+                        f"{reverse('accounts:reset_password')}?{urlencode({'token': raw_token})}"
+                    )
+                    reset_url = request.build_absolute_uri(reset_path)
+                    send_password_reset_email(user, reset_url)
+
             messages.success(
                 request,
                 "Если аккаунт с таким email существует, мы отправили письмо.",
@@ -135,24 +193,25 @@ def reset_password_view(request):
     token = (request.POST.get("token") or request.GET.get("token") or "").strip()
     token_obj = verify_reset_token(token)
 
+    def _render_secure(context: dict):
+        response = render(request, "accounts/reset_password.html", context)
+        response["Referrer-Policy"] = "no-referrer"
+        response["Cache-Control"] = "no-store"
+        return response
+
     if token_obj is None:
-        return render(
-            request,
-            "accounts/reset_password.html",
-            {"form": None, "token": "", "token_invalid": True},
-        )
+        return _render_secure({"form": None, "token": "", "token_invalid": True})
 
     if request.method == "POST":
         form = ResetPasswordForm(user=token_obj.user, data=request.POST)
         if form.is_valid():
-            consume_reset_token(token_obj, form.cleaned_data["new_password1"])
+            try:
+                consume_reset_token(token_obj, form.cleaned_data["new_password1"])
+            except ValueError:
+                return _render_secure({"form": None, "token": "", "token_invalid": True})
             messages.success(request, "Пароль успешно обновлён. Войдите с новым паролем.")
             return redirect("accounts:login")
     else:
         form = ResetPasswordForm(user=token_obj.user)
 
-    return render(
-        request,
-        "accounts/reset_password.html",
-        {"form": form, "token": token, "token_invalid": False},
-    )
+    return _render_secure({"form": form, "token": token, "token_invalid": False})
