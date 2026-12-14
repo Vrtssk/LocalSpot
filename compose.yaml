@@ -19,7 +19,7 @@ services:
       POSTGRES_USER: "${POSTGRES_USER:-localspot}"
       POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Set in .env}"
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - pg_data:/var/lib/postgresql/data
     healthcheck:
@@ -30,8 +30,8 @@ services:
   mailpit:
     image: axllent/mailpit
     ports:
-      - "1025:1025"
-      - "8025:8025"
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
 
 volumes:
   pg_data: {}
