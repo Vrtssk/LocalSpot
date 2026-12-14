@@ -1,8 +1,17 @@
 <!-- карточка объявления в каталоге -->
 <div class="card h-100 ls-card">
-    <div class="ls-listing-placeholder text-secondary d-flex align-items-center justify-content-center listing-card-img">
-        Нет фото
-    </div>
+    {% with first_image=listing.images.all|first %}
+        {% if first_image %}
+            <img src="{{ first_image.image.url }}"
+                 alt="{{ listing.title }}"
+                 class="card-img-top listing-card-img"
+                 style="object-fit: cover;">
+        {% else %}
+            <div class="ls-listing-placeholder text-secondary d-flex align-items-center justify-content-center listing-card-img">
+                Нет фото
+            </div>
+        {% endif %}
+    {% endwith %}
     <div class="card-body d-flex flex-column">
         <div class="mb-2 d-flex flex-wrap gap-1">
             <span class="badge bg-primary">{{ listing.get_deal_type_display }}</span>

@@ -1,14 +1,23 @@
+import uuid
 from decimal import Decimal, InvalidOperation
+from io import BytesIO
 
 from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.files.base import ContentFile
 from django.core.mail import send_mail
 from django.db import IntegrityError, transaction
-from django.db.models import F, Q, QuerySet
+from django.db.models import F, Max, Q, QuerySet
 from django.urls import reverse
+from PIL import Image, ImageOps, UnidentifiedImageError
 
 from apps.accounts.decorators import is_moderator
-from apps.listings.models import Category, Listing, ListingResponse
+from apps.listings.models import Category, Listing, ListingImage, ListingResponse
+
+MAX_IMAGES_PER_LISTING = 5
+MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024
+MAX_IMAGE_DIMENSION = (1600, 1600)
+ALLOWED_IMAGE_FORMATS = {"JPEG", "PNG", "WEBP"}
 
 
 def _parse_decimal(raw_value) -> Decimal | None:
@@ -35,10 +44,94 @@ def _parse_bbox(raw_bbox: str) -> tuple[float, float, float, float] | None:
     return min_lng, min_lat, max_lng, max_lat
 
 
+def _extract_uploaded_images(files) -> list:
+    if not files:
+        return []
+    if hasattr(files, "getlist"):
+        return list(files.getlist("images"))
+    if isinstance(files, dict):
+        raw = files.get("images")
+        if raw is None:
+            return []
+        return list(raw) if isinstance(raw, (list, tuple)) else [raw]
+    return list(files)
+
+
+def process_and_save_images(listing: Listing, files) -> list[ListingImage]:
+    uploaded_files = _extract_uploaded_images(files)
+    if not uploaded_files:
+        return []
+
+    existing_count = listing.images.count()
+    if existing_count + len(uploaded_files) > MAX_IMAGES_PER_LISTING:
+        raise ValidationError(
+            f"Можно прикрепить не более {MAX_IMAGES_PER_LISTING} фотографий к объявлению."
+        )
+
+    processed_payloads: list[bytes] = []
+    for uploaded in uploaded_files:
+        file_size = getattr(uploaded, "size", None)
+        if file_size is not None and file_size > MAX_IMAGE_SIZE_BYTES:
+            raise ValidationError("Размер каждой фотографии не должен превышать 5 МБ.")
+
+        try:
+            uploaded.seek(0)
+            with Image.open(uploaded) as img:
+                detected_format = (img.format or "").upper()
+                img.verify()
+        except (
+            UnidentifiedImageError,
+            Image.DecompressionBombError,
+            OSError,
+            ValueError,
+        ) as exc:
+            raise ValidationError(
+                "Файл повреждён или не является изображением (допустимы JPEG, PNG, WEBP)."
+            ) from exc
+
+        if detected_format not in ALLOWED_IMAGE_FORMATS:
+            raise ValidationError("Допустимы только изображения форматов JPEG, PNG и WEBP.")
+
+        try:
+            uploaded.seek(0)
+            with Image.open(uploaded) as raw_img:
+                rgb_img = ImageOps.exif_transpose(raw_img).convert("RGB")
+                rgb_img.thumbnail(MAX_IMAGE_DIMENSION)
+                buf = BytesIO()
+                rgb_img.save(buf, format="JPEG", quality=85, optimize=True)
+                jpeg_bytes = buf.getvalue()
+        except (
+            UnidentifiedImageError,
+            Image.DecompressionBombError,
+            OSError,
+            ValueError,
+        ) as exc:
+            raise ValidationError("Не удалось обработать загруженное изображение.") from exc
+
+        if len(jpeg_bytes) > MAX_IMAGE_SIZE_BYTES:
+            raise ValidationError("Размер обработанной фотографии превышает 5 МБ.")
+        processed_payloads.append(jpeg_bytes)
+
+    max_order = listing.images.aggregate(max_order=Max("sort_order"))["max_order"]
+    start_order = 0 if max_order is None else max_order + 1
+
+    saved_images: list[ListingImage] = []
+    for idx, payload in enumerate(processed_payloads):
+        saved_images.append(
+            ListingImage.objects.create(
+                listing=listing,
+                image=ContentFile(payload, name=f"{uuid.uuid4().hex}.jpg"),
+                sort_order=start_order + idx,
+            )
+        )
+    return saved_images
+
+
 def filter_listings_queryset(params) -> QuerySet[Listing]:
-    qs = Listing.objects.filter(status=Listing.Status.PUBLISHED).select_related(
-        "author",
-        "category",
+    qs = (
+        Listing.objects.filter(status=Listing.Status.PUBLISHED)
+        .select_related("author", "category")
+        .prefetch_related("images")
     )
     if not params:
         return qs.order_by("-created_at")
@@ -115,7 +208,10 @@ def create_listing(author, cleaned_data: dict, files=None) -> Listing:
     else:
         status = Listing.Status.PENDING_MODERATION
 
-    return Listing.objects.create(author=author, status=status, **data)
+    with transaction.atomic():
+        listing = Listing.objects.create(author=author, status=status, **data)
+        process_and_save_images(listing, files)
+    return listing
 
 
 def update_listing(listing: Listing, actor, cleaned_data: dict, files=None) -> Listing:
@@ -145,7 +241,9 @@ def update_listing(listing: Listing, actor, cleaned_data: dict, files=None) -> L
         )
         listing.rejection_reason = ""
 
-    listing.save()
+    with transaction.atomic():
+        listing.save()
+        process_and_save_images(listing, files)
     return listing
 
 

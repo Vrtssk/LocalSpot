@@ -1,6 +1,12 @@
 from django.contrib import admin
 
-from apps.listings.models import Category, Listing, ListingResponse
+from apps.listings.models import Category, Listing, ListingImage, ListingResponse
+
+
+class ListingImageInline(admin.TabularInline):
+    model = ListingImage
+    extra = 0
+    readonly_fields = ("created_at",)
 
 
 @admin.register(Category)
@@ -15,6 +21,14 @@ class ListingAdmin(admin.ModelAdmin):
     list_display = ("id", "title", "category", "deal_type", "price", "status", "created_at")
     list_filter = ("status", "deal_type", "category")
     search_fields = ("title", "description", "address_text")
+    inlines = [ListingImageInline]
+
+
+@admin.register(ListingImage)
+class ListingImageAdmin(admin.ModelAdmin):
+    list_display = ("id", "listing", "sort_order", "created_at")
+    list_filter = ("created_at",)
+    search_fields = ("listing__title",)
 
 
 @admin.register(ListingResponse)

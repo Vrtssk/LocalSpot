@@ -52,9 +52,17 @@ def listing_create_view(request):
     if request.method == "POST":
         form = ListingForm(request.POST, request.FILES)
         if form.is_valid():
-            listing = create_listing(request.user, form.cleaned_data, files=request.FILES)
-            messages.success(request, "Объявление создано.")
-            return redirect("listings:detail", pk=listing.pk)
+            try:
+                listing = create_listing(
+                    request.user,
+                    form.cleaned_data,
+                    files=request.FILES.getlist("images"),
+                )
+            except ValidationError as exc:
+                form.add_error(None, exc.messages[0])
+            else:
+                messages.success(request, "Объявление создано.")
+                return redirect("listings:detail", pk=listing.pk)
     else:
         form = ListingForm()
 
@@ -63,7 +71,7 @@ def listing_create_view(request):
 
 def listing_detail_view(request, pk: int):
     listing = get_object_or_404(
-        Listing.objects.select_related("author", "category"),
+        Listing.objects.select_related("author", "category").prefetch_related("images"),
         pk=pk,
     )
     is_author = request.user.is_authenticated and listing.author_id == request.user.pk
@@ -84,7 +92,7 @@ def listing_detail_view(request, pk: int):
 @login_required
 def listing_edit_view(request, pk: int):
     listing = get_object_or_404(
-        Listing.objects.select_related("author", "category"),
+        Listing.objects.select_related("author", "category").prefetch_related("images"),
         pk=pk,
     )
     if listing.author_id != request.user.pk and not is_moderator(request.user):
@@ -93,9 +101,18 @@ def listing_edit_view(request, pk: int):
     if request.method == "POST":
         form = ListingForm(request.POST, request.FILES, instance=listing)
         if form.is_valid():
-            update_listing(listing, request.user, form.cleaned_data, files=request.FILES)
-            messages.success(request, "Объявление обновлено.")
-            return redirect("listings:detail", pk=listing.pk)
+            try:
+                update_listing(
+                    listing,
+                    request.user,
+                    form.cleaned_data,
+                    files=request.FILES.getlist("images"),
+                )
+            except ValidationError as exc:
+                form.add_error(None, exc.messages[0])
+            else:
+                messages.success(request, "Объявление обновлено.")
+                return redirect("listings:detail", pk=listing.pk)
     else:
         form = ListingForm(
             instance=listing,

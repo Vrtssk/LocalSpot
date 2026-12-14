@@ -1,0 +1,94 @@
+{% extends 'base.html' %}
+
+{% block title %}Очередь модерации — LocalSpot{% endblock title %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <h1 class="h2 mb-0 ls-page-title">Модерация объявлений</h1>
+    <div class="d-flex gap-2">
+        <a class="btn btn-sm ls-btn ls-btn-find" href="{% url 'moderation:queue' %}">
+            На проверке ({{ pending_listings|length }})
+        </a>
+        <a class="btn btn-sm ls-btn ls-btn-reset" href="{% url 'moderation:reports' %}">
+            Жалобы ({{ open_reports_count }})
+        </a>
+    </div>
+</div>
+
+{% for item in pending_listings %}
+    <div class="card ls-card mb-3">
+        <div class="card-body p-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+                <div>
+                    <span class="badge bg-primary me-1">{{ item.get_deal_type_display }}</span>
+                    <span class="badge bg-light text-dark border">{{ item.category.name }}</span>
+                    <h2 class="h5 mt-2 mb-1">
+                        <a href="{% url 'listings:detail' item.pk %}" class="text-decoration-none">
+                            {{ item.title }}
+                        </a>
+                    </h2>
+                    <p class="small text-muted mb-0">
+                        Автор: <strong>{{ item.author.username }}</strong>
+                        &middot; {{ item.address_text }}
+                        &middot; {{ item.created_at|date:'d.m.Y H:i' }}
+                    </p>
+                </div>
+                <div class="fw-bold fs-5">
+                    {% if item.price is not None %}
+                        {{ item.price }} &#8381;
+                    {% elif item.deal_type == 'free' %}
+                        Бесплатно
+                    {% else %}
+                        Договорная
+                    {% endif %}
+                </div>
+            </div>
+
+            {% if item.images.all %}
+                <div class="d-flex flex-wrap gap-2 mb-3">
+                    {% for photo in item.images.all %}
+                        <img src="{{ photo.image.url }}"
+                             alt="{{ item.title }}"
+                             class="rounded border"
+                             style="width: 90px; height: 90px; object-fit: cover;">
+                    {% endfor %}
+                </div>
+            {% endif %}
+
+            <p class="mb-3">{{ item.description|linebreaksbr }}</p>
+
+            <div class="d-flex flex-column flex-md-row gap-2 align-items-md-center">
+                <form method="post" action="{% url 'moderation:listing_decision' item.pk %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="decision" value="approve">
+                    <button class="btn btn-sm ls-btn ls-btn-save" type="submit">
+                        Одобрить
+                    </button>
+                </form>
+
+                <form method="post"
+                      action="{% url 'moderation:listing_decision' item.pk %}"
+                      class="d-flex flex-grow-1 gap-2">
+                    {% csrf_token %}
+                    <input type="hidden" name="decision" value="reject">
+                    <input type="text"
+                           name="rejection_reason"
+                           class="form-control form-control-sm"
+                           maxlength="300"
+                           placeholder="Причина отклонения (обязательно)"
+                           required>
+                    <button class="btn btn-sm ls-btn ls-btn-delete" type="submit">
+                        Отклонить
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+{% empty %}
+    <div class="card ls-card">
+        <div class="card-body p-4 text-center text-muted">
+            Очередь премодерации пуста — все объявления проверены.
+        </div>
+    </div>
+{% endfor %}
+{% endblock content %}

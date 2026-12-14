@@ -1,3 +1,5 @@
+import uuid
+
 from django.conf import settings
 from django.db import models
 
@@ -115,6 +117,33 @@ class Listing(models.Model):
 
     def __str__(self) -> str:
         return self.title
+
+
+def listing_image_upload_to(instance, filename: str) -> str:
+    return f"listings/{instance.listing_id}/{uuid.uuid4().hex}.jpg"
+
+
+class ListingImage(models.Model):
+    listing = models.ForeignKey(
+        Listing,
+        on_delete=models.CASCADE,
+        related_name="images",
+        verbose_name="Объявление",
+    )
+    image = models.ImageField(
+        verbose_name="Фотография",
+        upload_to=listing_image_upload_to,
+    )
+    sort_order = models.PositiveSmallIntegerField(verbose_name="Порядок", default=0)
+    created_at = models.DateTimeField(verbose_name="Дата загрузки", auto_now_add=True)
+
+    class Meta:
+        ordering = ["sort_order", "id"]
+        verbose_name = "Фотография объявления"
+        verbose_name_plural = "Фотографии объявлений"
+
+    def __str__(self) -> str:
+        return f"Image #{self.pk} for listing {self.listing_id}"
 
 
 class ListingResponse(models.Model):

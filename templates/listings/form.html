@@ -165,6 +165,26 @@
                     <!-- контейнер под карту выбора точки -->
                     <div id="picker-map" class="map-container ls-map-box mb-3"></div>
 
+                    <div class="mb-3">
+                        <label class="form-label" for="id_images">Фотографии (до 5 файлов, JPEG/PNG/WEBP, до 5 МБ)</label>
+                        <input type="file"
+                               name="images"
+                               id="id_images"
+                               class="form-control"
+                               accept="image/jpeg,image/png,image/webp"
+                               multiple>
+                        {% if is_edit and listing and listing.images.all %}
+                            <div class="d-flex flex-wrap gap-2 mt-2">
+                                {% for photo in listing.images.all %}
+                                    <img src="{{ photo.image.url }}"
+                                         alt="{{ listing.title }}"
+                                         class="rounded border"
+                                         style="width: 80px; height: 80px; object-fit: cover;">
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+                    </div>
+
                     <div class="form-check mb-4">
                         <input type="checkbox"
                                name="{{ form.save_as_draft.html_name }}"

@@ -1,0 +1,37 @@
+{% extends 'base.html' %}
+
+{% block title %}Пожаловаться на объявление — LocalSpot{% endblock title %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-6">
+        <div class="mb-3">
+            <a class="btn btn-sm ls-btn ls-btn-return-to-catalog" href="{% url 'listings:detail' listing.pk %}">
+                &larr; Назад к объявлению
+            </a>
+        </div>
+
+        <div class="card ls-card">
+            <div class="card-header ls-card-header">
+                <h1 class="h4 mb-0">Жалоба на «{{ listing.title }}»</h1>
+            </div>
+            <div class="card-body p-4">
+                <form method="post" action="{% url 'moderation:report_create' listing.pk %}">
+                    {% csrf_token %}
+
+                    {% include 'includes/_form_fields.html' %}
+
+                    <div class="d-flex flex-wrap gap-2 mt-3">
+                        <button class="btn btn-danger" type="submit">
+                            Отправить жалобу
+                        </button>
+                        <a class="btn ls-btn ls-btn-reset" href="{% url 'listings:detail' listing.pk %}">
+                            Отмена
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock content %}
