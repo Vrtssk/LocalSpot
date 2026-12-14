@@ -1,0 +1,145 @@
+{% load l10n %}
+<!-- форма отклика для покупателя (не автора) -->
+{% if user.is_authenticated and not is_author and listing.status == 'published' and response_form %}
+    <div class="card ls-card mb-4">
+        <div class="card-header ls-card-header">
+            <h2 class="h5 mb-0">Откликнуться на объявление</h2>
+        </div>
+        <div class="card-body">
+            <form method="post" action="{% url 'listings:respond' listing.pk %}">
+                {% csrf_token %}
+
+                {% if response_form.non_field_errors %}
+                    <div class="alert alert-danger" role="alert">
+                        {% for error in response_form.non_field_errors %}
+                            <div>{{ error }}</div>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-5">
+                        <label class="form-label" for="{{ response_form.offered_price.id_for_label }}">
+                            {{ response_form.offered_price.label }}
+                        </label>
+                        <input type="number"
+                               step="0.01"
+                               min="0"
+                               name="{{ response_form.offered_price.html_name }}"
+                               id="{{ response_form.offered_price.id_for_label }}"
+                               value="{{ response_form.offered_price.value|unlocalize|default:'' }}"
+                               class="form-control{% if response_form.offered_price.errors %} is-invalid{% endif %}"
+                               placeholder="Необязательно">
+                        {% for error in response_form.offered_price.errors %}
+                            <div class="invalid-feedback d-block">{{ error }}</div>
+                        {% endfor %}
+                    </div>
+
+                    <div class="col-md-7">
+                        <label class="form-label" for="{{ response_form.contact_info.id_for_label }}">
+                            {{ response_form.contact_info.label }}
+                        </label>
+                        <input type="text"
+                               name="{{ response_form.contact_info.html_name }}"
+                               id="{{ response_form.contact_info.id_for_label }}"
+                               value="{{ response_form.contact_info.value|default:'' }}"
+                               class="form-control{% if response_form.contact_info.errors %} is-invalid{% endif %}"
+                               placeholder="Телефон или @telegram"
+                               required>
+                        {% for error in response_form.contact_info.errors %}
+                            <div class="invalid-feedback d-block">{{ error }}</div>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label" for="{{ response_form.message.id_for_label }}">
+                        {{ response_form.message.label }}
+                    </label>
+                    <textarea name="{{ response_form.message.html_name }}"
+                              id="{{ response_form.message.id_for_label }}"
+                              rows="3"
+                              class="form-control{% if response_form.message.errors %} is-invalid{% endif %}"
+                              placeholder="Напишите продавцу, когда удобно забрать..."
+                              required>{{ response_form.message.value|default:'' }}</textarea>
+                    {% for error in response_form.message.errors %}
+                        <div class="invalid-feedback d-block">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <button class="btn ls-btn ls-btn-place-an-ad" type="submit">
+                    Отправить отклик
+                </button>
+            </form>
+        </div>
+    </div>
+{% elif not user.is_authenticated and listing.status == 'published' %}
+    <div class="card ls-card mb-4">
+        <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <span>Хотите откликнуться на объявление? Войдите в аккаунт.</span>
+            <a class="btn btn-sm ls-btn ls-btn-log-in" href="{% url 'accounts:login' %}?next={{ request.path|urlencode }}">
+                Войти
+            </a>
+        </div>
+    </div>
+{% endif %}
+
+<!-- список откликов (для автора - все входящие, для покупателя - свой отклик) -->
+{% if responses %}
+    <div class="card ls-card">
+        <div class="card-header ls-card-header">
+            <h2 class="h5 mb-0">{% if is_author %}Входящие отклики{% else %}Ваш отклик{% endif %}</h2>
+        </div>
+        <div class="list-group list-group-flush">
+            {% for resp in responses %}
+                <div class="list-group-item py-3">
+                    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+                        <div>
+                            <strong>{{ resp.buyer.username }}</strong>
+                            <span class="small text-muted ms-1">{{ resp.created_at|date:'d.m.Y H:i' }}</span>
+                        </div>
+                        {% if resp.status == 'accepted' %}
+                            <span class="badge bg-success">{{ resp.get_status_display }}</span>
+                        {% elif resp.status == 'rejected' %}
+                            <span class="badge bg-danger">{{ resp.get_status_display }}</span>
+                        {% else %}
+                            <span class="badge bg-info text-dark">{{ resp.get_status_display }}</span>
+                        {% endif %}
+                    </div>
+
+                    {% if resp.offered_price is not None %}
+                        <p class="small mb-1">
+                            <strong>Предложенная цена:</strong> {{ resp.offered_price }} &#8381;
+                        </p>
+                    {% endif %}
+                    <p class="small mb-1">
+                        <strong>Контакты:</strong> {{ resp.contact_info }}
+                    </p>
+                    <p class="mb-2">{{ resp.message|linebreaksbr }}</p>
+
+                    <!-- смена статуса отклика продавцом (POST status=accepted|rejected) -->
+                    {% if is_author and resp.status == 'pending' %}
+                        <form method="post" action="{% url 'listings:response_status' resp.pk %}" class="d-inline-flex gap-2">
+                            {% csrf_token %}
+                            <button class="btn btn-sm ls-btn ls-btn-save" type="submit" name="status" value="accepted">
+                                Принять
+                            </button>
+                            <button class="btn btn-sm ls-btn ls-btn-delete" type="submit" name="status" value="rejected">
+                                Отклонить
+                            </button>
+                        </form>
+                    {% endif %}
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+{% elif is_author %}
+    <div class="card ls-card">
+        <div class="card-header ls-card-header">
+            <h2 class="h5 mb-0">Входящие отклики</h2>
+        </div>
+        <div class="card-body">
+            <p class="text-muted mb-0">Пока никто не откликнулся на это объявление.</p>
+        </div>
+    </div>
+{% endif %}
