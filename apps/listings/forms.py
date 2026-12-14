@@ -23,7 +23,7 @@ class ListingForm(forms.ModelForm):
         )
 
     def clean_title(self) -> str:
-        title = self.cleaned_data["title"].strip()
+        title = " ".join(self.cleaned_data["title"].replace("\r", " ").replace("\n", " ").split())
         if len(title) < 3:
             raise forms.ValidationError("Заголовок должен содержать не менее 3 символов.")
         return title
